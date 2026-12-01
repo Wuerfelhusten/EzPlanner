@@ -3,6 +3,10 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.7.1
+
+- Darstellung: Ausgewählte Knöpfe und Chips sind bei dunklen Hintergründen (vor allem Schwarz) jetzt deutlich in der Akzentfarbe zu erkennen statt fast schwarz
+
 ## 2.7.0
 
 - Sprachen: Deutsch, Englisch und Französisch – standardmäßig wie das System, unter Einstellungen → Sprache & Region wählbar

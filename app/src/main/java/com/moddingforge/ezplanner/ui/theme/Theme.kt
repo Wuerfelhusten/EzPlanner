@@ -101,7 +101,9 @@ private fun customScheme(light: Boolean, bg: BackgroundPreset, accentArgb: Long,
     // Pastel accents are too pale on light backgrounds.
     val accent = if (light) lerp(raw, Color.Black, 0.35f) else raw
     val onAccent = if (accent.luminance() > 0.45f) Color(0xFF0B1A3A) else Color.White
-    val container = if (light) lerp(raw, Color.White, 0.72f) else lerp(raw, bg.background, 0.72f)
+    // Selected chips/segments sit on cards: mix with the card color and keep enough accent, so the
+    // selection stays visible on very dark backgrounds (black) instead of turning into a dark blob.
+    val container = if (light) lerp(raw, Color.White, 0.72f) else lerp(raw, bg.surfaceLow, 0.55f)
     val onContainer = if (light) lerp(raw, Color.Black, 0.65f) else lerp(raw, Color.White, 0.7f)
     // A chosen text color is only used if it is readable on this background.
     val chosen = textArgb.takeIf { it != 0L }?.let { Color(it.toInt()) }?.takeIf { contrast(it, bg.background) >= 4.5f }
