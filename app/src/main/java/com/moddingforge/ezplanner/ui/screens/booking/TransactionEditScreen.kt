@@ -68,6 +68,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
     val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
+    val allAccounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     var confirmDelete by remember { mutableStateOf(false) }
     var orderTitle by remember { mutableStateOf<String?>(null) }
 
@@ -85,7 +86,10 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.amount = Money.toInput(tx.amountCents)
             form.date = tx.date
             form.note = tx.note
-            form.cls = Classification.of(tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId)
+            form.cls = Classification.of(
+                tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId,
+                accountId = tx.accountId, toAccountId = tx.toAccountId,
+            )
         } else {
             form.cls = Classification.of(initialKind, null, null, null, initialPotId)
         }
@@ -98,8 +102,11 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val isAdjustment = existing?.kind == TxKind.ADJUSTMENT
     val kind = if (isAdjustment) TxKind.ADJUSTMENT else form.cls.kind
     val signedAllowed = kind == TxKind.ADJUSTMENT || kind == TxKind.POT_ADJUSTMENT
-    val pots = allPots.filter { !it.archived || it.id == form.cls.potId }
+    // The budget-debt pot is kept by the app itself and is not offered here.
+    val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId) }
     val selectedPot = pots.firstOrNull { it.id == form.cls.potId }
+    val accounts = allAccounts.filter { !it.archived || it.id == form.cls.accountId || it.id == form.cls.toAccountId }
+    fun accountName(id: Long?) = allAccounts.firstOrNull { it.id == id }?.name.orEmpty()
 
     val screenTitle = when {
         isAdjustment -> "Kontostand-Anpassung"
@@ -110,8 +117,8 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     fun save() {
         val cents = Money.parse(form.amount)
         val amountOk = cents != null && cents != 0L && (signedAllowed || cents > 0)
-        val potOk = form.cls.group != KindGroup.POT || selectedPot != null
-        if (!amountOk || !potOk) {
+        val clsOk = isAdjustment || form.cls.isComplete(pots)
+        if (!amountOk || !clsOk) {
             form.showErrors = true
             return
         }
@@ -121,6 +128,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                 ?: types.firstOrNull { it.id == cls.expenseTypeId }?.name ?: "Ausgabe"
             TxKind.INCOME -> "Einkommen"
             TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
+            TxKind.TRANSFER -> "Umbuchung ${accountName(cls.accountId)} → ${accountName(cls.toAccountId)}"
             else -> "${selectedPot?.name}: ${selectedPot.actionLabel(kind)}"
         }
         val base = existing ?: TransactionEntity(date = form.date, amountCents = 0, kind = kind, title = "")
@@ -134,6 +142,8 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             categoryId = if (kind == TxKind.EXPENSE) cls.categoryId else null,
             incomeType = if (kind == TxKind.INCOME) cls.incomeType else null,
             potId = if (cls.group == KindGroup.POT && !isAdjustment) cls.potId else null,
+            accountId = if (isAdjustment) base.accountId else cls.accountId,
+            toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
         )
         scope.launch {
             repo.saveTransaction(tx)
@@ -174,6 +184,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     types = types,
                     categories = categories,
                     pots = pots,
+                    accounts = accounts,
                     allowPotAdjustment = true,
                     showError = form.showErrors,
                     onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },

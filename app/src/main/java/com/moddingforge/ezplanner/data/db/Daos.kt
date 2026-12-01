@@ -30,6 +30,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE standingOrderId = :orderId ORDER BY dueDate DESC, id DESC LIMIT 1")
     suspend fun lastBookingOfOrder(orderId: Long): TransactionEntity?
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId")
+    suspend fun countForAccount(accountId: Long): Int
+
     @Insert
     suspend fun insert(tx: TransactionEntity): Long
 
@@ -67,6 +70,9 @@ interface StandingOrderDao {
     @Query("SELECT * FROM standing_orders WHERE id = :id")
     suspend fun get(id: Long): StandingOrderEntity?
 
+    @Query("SELECT COUNT(*) FROM standing_orders WHERE accountId = :accountId OR toAccountId = :accountId")
+    suspend fun countForAccount(accountId: Long): Int
+
     @Upsert
     suspend fun upsert(order: StandingOrderEntity): Long
 
@@ -85,7 +91,7 @@ interface StandingOrderDao {
 
 @Dao
 interface PotDao {
-    @Query("SELECT * FROM pots ORDER BY archived, kind, name COLLATE NOCASE")
+    @Query("SELECT * FROM pots ORDER BY archived, kind, sortOrder, name COLLATE NOCASE")
     fun observeAll(): Flow<List<PotEntity>>
 
     @Query("SELECT * FROM pots")
@@ -97,6 +103,9 @@ interface PotDao {
     @Query("SELECT * FROM pots WHERE id = :id")
     suspend fun get(id: Long): PotEntity?
 
+    @Query("SELECT * FROM pots WHERE system = :system LIMIT 1")
+    suspend fun getSystem(system: String): PotEntity?
+
     @Upsert
     suspend fun upsert(pot: PotEntity): Long
 
@@ -107,6 +116,27 @@ interface PotDao {
     suspend fun delete(pot: PotEntity)
 
     @Query("DELETE FROM pots")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface AccountDao {
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, id")
+    fun observeAll(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, id")
+    suspend fun getAll(): List<AccountEntity>
+
+    @Upsert
+    suspend fun upsert(account: AccountEntity): Long
+
+    @Insert
+    suspend fun insertAll(list: List<AccountEntity>)
+
+    @Delete
+    suspend fun delete(account: AccountEntity)
+
+    @Query("DELETE FROM accounts")
     suspend fun deleteAll()
 }
 

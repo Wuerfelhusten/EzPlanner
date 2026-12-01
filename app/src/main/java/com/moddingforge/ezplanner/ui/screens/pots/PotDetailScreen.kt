@@ -60,6 +60,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     val potOrders = allOrders.filter { it.potId == id }
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmArchive by remember { mutableStateOf(false) }
 
     val p = pot ?: run {
         Scaffold(topBar = { BackTopBar("Topf", { nav.popBackStack() }) }) { Column(Modifier.padding(it)) {} }
@@ -67,12 +68,17 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     }
     val today = java.time.LocalDate.now()
     val balance = history.filter { !it.date.isAfter(today) }.sumOf { Ledger.potDelta(it, p) }
+    // Kept by the app (budget debt): no manual bookings.
+    val managed = p.system != null
 
     Scaffold(
         topBar = {
             BackTopBar(p.name, { nav.popBackStack() }) {
-                IconButton(onClick = { nav.navigate(Routes.editPot(p.id)) }) { Icon(Icons.Default.Edit, "Bearbeiten") }
-                IconButton(onClick = { scope.launch { repo.savePot(p.copy(archived = !p.archived)) } }) {
+                if (!managed) IconButton(onClick = { nav.navigate(Routes.editPot(p.id)) }) { Icon(Icons.Default.Edit, "Bearbeiten") }
+                IconButton(onClick = {
+                    // Archiving hides the pot from the overview, so ask first; restoring needs no question.
+                    if (p.archived) scope.launch { repo.savePot(p.copy(archived = false)) } else confirmArchive = true
+                }) {
                     if (p.archived) Icon(Icons.Default.Unarchive, "Wiederherstellen") else Icon(Icons.Default.Archive, "Archivieren")
                 }
                 IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Löschen") }
@@ -100,7 +106,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                     }
                 }
             }
-            item {
+            if (!managed) item {
                 // "I owe": borrowing comes first, then repaying. Otherwise: pay in, then take out.
                 val actions = if (p.kind == PotKind.DEBT && p.direction == DebtDirection.I_OWE) {
                     listOf(TxKind.FROM_POT, TxKind.TO_POT)
@@ -123,7 +129,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                     FilledTonalButton(
                         onClick = { nav.navigate(Routes.newOrder(p.id)) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Dauerauftrag einrichten (z. B. monatlich sparen)") }
+                    ) { Text(if (p.kind == PotKind.DEBT) "Dauerauftrag einrichten (z. B. monatliche Rate)" else "Dauerauftrag einrichten (z. B. monatlich sparen)") }
                 }
             }
             if (potOrders.isNotEmpty()) {
@@ -188,6 +194,18 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                 }
             }
         }
+    }
+
+    if (confirmArchive) {
+        ConfirmDialog(
+            title = "Topf archivieren?",
+            text = "„${p.name}“ verschwindet aus der Übersicht und liegt dann unter „Archivierte Töpfe“. " +
+                "Buchungen und Stand bleiben erhalten, du kannst ihn jederzeit wiederherstellen.",
+            confirmLabel = "Archivieren",
+            destructive = false,
+            onConfirm = { scope.launch { repo.savePot(p.copy(archived = true)) } },
+            onDismiss = { confirmArchive = false },
+        )
     }
 
     if (confirmDelete) {

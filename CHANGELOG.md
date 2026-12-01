@@ -3,6 +3,17 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.6.0
+
+- Mehrere Konten: z. B. Girokonto, Tagesgeld und ein Urlaubskonto, mit Umbuchungen zwischen den Konten (auch als Dauerauftrag). Mit nur einem Konto bleibt alles wie gewohnt
+- Überzogenes Monatsbudget wird automatisch als Schuldentopf „Budget-Überzug“ geführt und mit nicht genutztem Budget der Folgemonate ausgeglichen (abschaltbar)
+- Spartöpfe zeigen „Ziel erreicht“ und bleiben stehen; optional werden sie bei erreichtem Ziel automatisch archiviert
+- Archivieren eines Topfs fragt jetzt vorher nach
+- Rückzahlungs-Daueraufträge enden automatisch, sobald die Schuld beglichen ist; bei „schuldet mir“ ist „Rückzahlung erhalten“ vorausgewählt
+- Darstellung: Hell, Dunkel oder wie das System, Material You oder eigene Hintergrund-, Akzent- und Schriftfarben
+- Übersicht anpassen: Bausteine ein- und ausblenden und verschieben, Reihenfolge von Konten, Töpfen, Ausgabentypen und Kategorien festlegen
+- Einstellungen in übersichtliche Bereiche aufgeteilt
+
 ## 2.5.0
 
 - „Investieren“ zählt jetzt als Sparen und nicht mehr als Ausgabe – in Auswertungen, Geldfluss, Aufträgen und Verlauf, auch für bereits erfasste Buchungen

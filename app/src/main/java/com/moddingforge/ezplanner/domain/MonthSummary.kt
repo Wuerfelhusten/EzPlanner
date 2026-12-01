@@ -93,9 +93,15 @@ object MonthSummaryCalculator {
 }
 
 /** State of the monthly budget for display. */
-data class BudgetState(val budget: Long, val used: Long, val warnPercent: Int) {
-    val available: Long get() = budget - used
-    val ratio: Float get() = if (budget <= 0) 0f else used.toFloat() / budget
-    val isOver: Boolean get() = budget > 0 && used > budget
+data class BudgetState(
+    val budget: Long,
+    val used: Long,
+    val warnPercent: Int,
+    /** Overdrawn budget carried over from earlier months (see [BudgetDebt]). */
+    val carried: Long = 0,
+) {
+    val available: Long get() = budget - used - carried
+    val ratio: Float get() = if (budget <= 0) 0f else (used + carried).toFloat() / budget
+    val isOver: Boolean get() = budget > 0 && used + carried > budget
     val isWarning: Boolean get() = budget > 0 && !isOver && ratio * 100 >= warnPercent
 }

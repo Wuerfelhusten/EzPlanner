@@ -37,6 +37,7 @@ fun TxKind.label(): String = when (this) {
     TxKind.FROM_POT -> "Aus Topf"
     TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
     TxKind.POT_ADJUSTMENT -> "Topf-Korrektur"
+    TxKind.TRANSFER -> "Umbuchung"
 }
 
 /** Human wording of a pot transfer, depending on the pot (savings, lent, borrowed). */
@@ -63,6 +64,7 @@ fun PotEntity?.actionLabel(kind: TxKind): String {
 
 /** "Max schuldet mir" / "Ich schulde Max" / "Spartopf". */
 fun PotEntity.subtitle(): String = when {
+    system != null -> "Überzogenes Budget"
     kind == PotKind.SAVINGS -> "Spartopf"
     direction == DebtDirection.I_OWE -> "Ich schulde ${person.orEmpty().ifBlank { "jemandem" }}"
     else -> "${person.orEmpty().ifBlank { "Jemand" }} schuldet mir"

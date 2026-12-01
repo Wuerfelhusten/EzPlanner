@@ -25,6 +25,8 @@ enum class TxKind {
     ADJUSTMENT,
     /** Pot-only change without touching the account (interest, correction). Signed. */
     POT_ADJUSTMENT,
+    /** Between two own accounts (accountId -> toAccountId). Neither income nor expense. */
+    TRANSFER,
 }
 
 enum class IncomeType { REGULAR, OTHER }
@@ -45,6 +47,16 @@ enum class Interval(val months: Long) {
     HALF_YEARLY(6),
     YEARLY(12),
 }
+
+/** A bank account (Girokonto, Tagesgeld, Urlaubskonto ...). There is always the main account. */
+@Entity(tableName = "accounts")
+data class AccountEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val sortOrder: Int = 0,
+    /** Hidden from selection; its bookings stay. */
+    val archived: Boolean = false,
+)
 
 @Entity(tableName = "expense_types")
 data class ExpenseTypeEntity(
@@ -81,6 +93,11 @@ data class PotEntity(
     val targetCents: Long? = null,
     val note: String = "",
     val archived: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
+    /** Savings pots: archive automatically once the goal is reached (off = the pot just stays). */
+    @ColumnInfo(defaultValue = "0") val archiveOnGoal: Boolean = false,
+    /** Pot managed by the app itself, e.g. [DefaultData.SYSTEM_BUDGET_DEBT]. */
+    val system: String? = null,
 )
 
 @Entity(
@@ -96,7 +113,7 @@ data class StandingOrderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val amountCents: Long,
-    /** INCOME, EXPENSE, TO_POT or FROM_POT. */
+    /** INCOME, EXPENSE, TO_POT, FROM_POT or TRANSFER. */
     val kind: TxKind,
     val interval: Interval,
     /** First due date. Further dates are computed from it (31st stays 31st where possible). */
@@ -110,6 +127,9 @@ data class StandingOrderEntity(
     val potId: Long? = null,
     val active: Boolean = true,
     val note: String = "",
+    @ColumnInfo(defaultValue = "1") val accountId: Long = DefaultData.MAIN_ACCOUNT,
+    /** TRANSFER only: target account. */
+    val toAccountId: Long? = null,
 )
 
 @Entity(
@@ -144,4 +164,10 @@ data class TransactionEntity(
     val standingOrderId: Long? = null,
     /** Due date of the standing order occurrence this booking came from. */
     val dueDate: LocalDate? = null,
+    /** Account the money moves on (TRANSFER: the source account). */
+    @ColumnInfo(defaultValue = "1") val accountId: Long = DefaultData.MAIN_ACCOUNT,
+    /** TRANSFER only: target account. */
+    val toAccountId: Long? = null,
+    /** Set on bookings the app maintains itself (e.g. "budget-debt:2026-11"); rewritten on every sync. */
+    val autoKey: String? = null,
 )

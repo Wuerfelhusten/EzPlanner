@@ -2,6 +2,7 @@ package com.moddingforge.ezplanner.data.backup
 
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.Snapshot
+import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.DefaultData
@@ -34,6 +35,8 @@ data class BackupFile(
     val pots: List<BPot>,
     val standingOrders: List<BStandingOrder>,
     val transactions: List<BTransaction>,
+    /** Missing in backups before 2.6.0 (only the main account existed). */
+    val accounts: List<BAccount> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "ezplanner-backup"
@@ -48,11 +51,14 @@ data class BackupFile(
     val countsAsSaving: Boolean? = null,
 )
 
+@Serializable data class BAccount(val id: Long, val name: String, val sortOrder: Int = 0, val archived: Boolean = false)
+
 @Serializable data class BCategory(val id: Long, val name: String, val color: Long, val sortOrder: Int)
 
 @Serializable data class BPot(
     val id: Long, val name: String, val kind: String, val person: String? = null, val direction: String? = null,
     val targetCents: Long? = null, val note: String = "", val archived: Boolean = false,
+    val sortOrder: Int = 0, val archiveOnGoal: Boolean = false, val system: String? = null,
 )
 
 @Serializable data class BStandingOrder(
@@ -60,12 +66,14 @@ data class BackupFile(
     val startDate: String, val endDate: String? = null, val nextIndex: Int, val expenseTypeId: Long? = null,
     val categoryId: Long? = null, val incomeType: String? = null, val potId: Long? = null,
     val active: Boolean = true, val note: String = "",
+    val accountId: Long = DefaultData.MAIN_ACCOUNT, val toAccountId: Long? = null,
 )
 
 @Serializable data class BTransaction(
     val id: Long, val date: String, val amountCents: Long, val kind: String, val title: String, val note: String = "",
     val expenseTypeId: Long? = null, val categoryId: Long? = null, val incomeType: String? = null,
     val potId: Long? = null, val standingOrderId: Long? = null, val dueDate: String? = null,
+    val accountId: Long = DefaultData.MAIN_ACCOUNT, val toAccountId: Long? = null, val autoKey: String? = null,
 )
 
 object BackupManager {
@@ -83,21 +91,26 @@ object BackupManager {
             expenseTypes = s.expenseTypes.map { BExpenseType(it.id, it.name, it.countsTowardBudget, it.sortOrder, it.builtin, it.countsAsSaving) },
             categories = s.categories.map { BCategory(it.id, it.name, it.color, it.sortOrder) },
             pots = s.pots.map {
-                BPot(it.id, it.name, it.kind.name, it.person, it.direction?.name, it.targetCents, it.note, it.archived)
+                BPot(
+                    it.id, it.name, it.kind.name, it.person, it.direction?.name, it.targetCents, it.note, it.archived,
+                    it.sortOrder, it.archiveOnGoal, it.system,
+                )
             },
             standingOrders = s.standingOrders.map {
                 BStandingOrder(
                     it.id, it.title, it.amountCents, it.kind.name, it.interval.name, it.startDate.toString(),
                     it.endDate?.toString(), it.nextIndex, it.expenseTypeId, it.categoryId, it.incomeType?.name,
-                    it.potId, it.active, it.note,
+                    it.potId, it.active, it.note, it.accountId, it.toAccountId,
                 )
             },
             transactions = s.transactions.map {
                 BTransaction(
                     it.id, it.date.toString(), it.amountCents, it.kind.name, it.title, it.note, it.expenseTypeId,
                     it.categoryId, it.incomeType?.name, it.potId, it.standingOrderId, it.dueDate?.toString(),
+                    it.accountId, it.toAccountId, it.autoKey,
                 )
             },
+            accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived) },
         ),
     )
 
@@ -121,7 +134,7 @@ object BackupManager {
                 pots = file.pots.map {
                     PotEntity(
                         it.id, it.name, PotKind.valueOf(it.kind), it.person, it.direction?.let(DebtDirection::valueOf),
-                        it.targetCents, it.note, it.archived,
+                        it.targetCents, it.note, it.archived, it.sortOrder, it.archiveOnGoal, it.system,
                     )
                 },
                 standingOrders = file.standingOrders.map {
@@ -129,16 +142,19 @@ object BackupManager {
                         it.id, it.title, it.amountCents, TxKind.valueOf(it.kind), Interval.valueOf(it.interval),
                         LocalDate.parse(it.startDate), it.endDate?.let(LocalDate::parse), it.nextIndex, it.expenseTypeId,
                         it.categoryId, it.incomeType?.let(IncomeType::valueOf), it.potId, it.active, it.note,
+                        it.accountId, it.toAccountId,
                     )
                 },
                 transactions = file.transactions.map {
                     TransactionEntity(
                         it.id, LocalDate.parse(it.date), it.amountCents, TxKind.valueOf(it.kind), it.title, it.note,
                         it.expenseTypeId, it.categoryId, it.incomeType?.let(IncomeType::valueOf), it.potId,
-                        it.standingOrderId, it.dueDate?.let(LocalDate::parse),
+                        it.standingOrderId, it.dueDate?.let(LocalDate::parse), it.accountId, it.toAccountId, it.autoKey,
                     )
                 },
                 settings = Settings(file.settings.monthlyBudgetCents, file.settings.warnPercent),
+                accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived) }
+                    .ifEmpty { listOf(DefaultData.mainAccount) },
             )
         } catch (e: Exception) {
             throw IllegalArgumentException("Das Backup ist beschädigt: ${e.message}", e)
@@ -150,12 +166,14 @@ object BackupManager {
         val types = s.expenseTypes.associateBy { it.id }
         val categories = s.categories.associateBy { it.id }
         val pots = s.pots.associateBy { it.id }
+        val accounts = s.accounts.associateBy { it.id }
         val sb = StringBuilder("﻿") // BOM so Excel detects UTF-8
-        sb.appendLine("Datum;Art;Titel;Betrag;Wirkung Konto;Ausgabentyp;Kategorie;Einkommensart;Topf;Dauerauftrag;Notiz")
+        sb.appendLine("Datum;Art;Konto;Titel;Betrag;Wirkung Konto;Ausgabentyp;Kategorie;Einkommensart;Topf;Dauerauftrag;Notiz")
         for (tx in s.transactions.sortedWith(compareBy({ it.date }, { it.id }))) {
             val cells = listOf(
                 tx.date.toString(),
                 kindLabel(tx.kind),
+                listOfNotNull(accounts[tx.accountId]?.name, tx.toAccountId?.let { accounts[it]?.name }).joinToString(" → "),
                 tx.title,
                 Money.toInput(tx.amountCents).ifEmpty { "0" },
                 Money.toInput(Ledger.accountDelta(tx)).ifEmpty { "0" },
@@ -181,5 +199,6 @@ object BackupManager {
         TxKind.FROM_POT -> "Aus Topf"
         TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
         TxKind.POT_ADJUSTMENT -> "Topf-Korrektur"
+        TxKind.TRANSFER -> "Umbuchung"
     }
 }

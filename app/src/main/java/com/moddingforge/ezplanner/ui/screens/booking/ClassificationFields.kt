@@ -11,25 +11,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.moddingforge.ezplanner.data.db.PotKind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.IncomeType
 import com.moddingforge.ezplanner.data.db.PotEntity
+import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.ui.actionLabel
 import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.ColorDot
 import com.moddingforge.ezplanner.ui.subtitle
 
-enum class KindGroup(val label: String) {
-    EXPENSE("Ausgabe"),
-    INCOME("Einkommen"),
-    POT("Sparen"),
+enum class KindGroup(val label: String, val shortLabel: String) {
+    EXPENSE("Ausgabe", "Ausgabe"),
+    INCOME("Einkommen", "Einnahme"),
+    POT("Sparen", "Sparen"),
+    /** Only offered with more than one account. */
+    TRANSFER("Umbuchung", "Umbuchen"),
 }
 
 /** What a booking or standing order is: kind plus the details that belong to that kind. */
@@ -41,13 +45,25 @@ data class Classification(
     val potId: Long? = null,
     /** TO_POT, FROM_POT or POT_ADJUSTMENT. */
     val potAction: TxKind = TxKind.TO_POT,
+    /** Account the money moves on; for a transfer the source. */
+    val accountId: Long = DefaultData.MAIN_ACCOUNT,
+    /** Transfer only. */
+    val toAccountId: Long? = null,
 ) {
     val kind: TxKind
         get() = when (group) {
             KindGroup.EXPENSE -> TxKind.EXPENSE
             KindGroup.INCOME -> TxKind.INCOME
             KindGroup.POT -> potAction
+            KindGroup.TRANSFER -> TxKind.TRANSFER
         }
+
+    /** Everything needed for the selected kind is filled in. */
+    fun isComplete(pots: List<PotEntity>): Boolean = when (group) {
+        KindGroup.POT -> pots.any { it.id == potId }
+        KindGroup.TRANSFER -> toAccountId != null && toAccountId != accountId
+        else -> true
+    }
 
     companion object {
         fun of(
@@ -57,10 +73,13 @@ data class Classification(
             incomeType: IncomeType?,
             potId: Long?,
             defaultExpenseType: Long = DefaultData.TYPE_BUDGET,
+            accountId: Long = DefaultData.MAIN_ACCOUNT,
+            toAccountId: Long? = null,
         ) = Classification(
             group = when (kind) {
                 TxKind.INCOME -> KindGroup.INCOME
                 TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> KindGroup.POT
+                TxKind.TRANSFER -> KindGroup.TRANSFER
                 else -> KindGroup.EXPENSE
             },
             expenseTypeId = expenseTypeId ?: defaultExpenseType,
@@ -68,13 +87,16 @@ data class Classification(
             incomeType = incomeType ?: IncomeType.REGULAR,
             potId = potId,
             potAction = if (kind == TxKind.FROM_POT || kind == TxKind.POT_ADJUSTMENT) kind else TxKind.TO_POT,
+            accountId = accountId,
+            toAccountId = toAccountId,
         )
     }
 }
 
 /**
  * Kind selector and the fields that depend on it. Only the fields of the selected kind are
- * shown: expense type + category for expenses, income type for income, pot + action for pots.
+ * shown: expense type + category for expenses, income type for income, pot + action for pots,
+ * the two accounts for a transfer. The account choice only appears with more than one account.
  */
 @Composable
 fun ClassificationFields(
@@ -83,6 +105,7 @@ fun ClassificationFields(
     types: List<ExpenseTypeEntity>,
     categories: List<CategoryEntity>,
     pots: List<PotEntity>,
+    accounts: List<AccountEntity>,
     allowPotAdjustment: Boolean,
     showError: Boolean,
     onCreatePot: () -> Unit,
@@ -95,14 +118,30 @@ fun ClassificationFields(
             onChange(value.copy(potId = pick.id))
         }
     }
+    // Transfer: preselect the first other account as target.
+    LaunchedEffect(value.group, value.accountId, accounts) {
+        if (value.group == KindGroup.TRANSFER && (value.toAccountId == null || value.toAccountId == value.accountId)) {
+            accounts.firstOrNull { it.id != value.accountId }?.let { onChange(value.copy(toAccountId = it.id)) }
+        }
+    }
+    val multipleAccounts = accounts.size > 1
+    val groups = KindGroup.entries.filter { it != KindGroup.TRANSFER || multipleAccounts || value.group == it }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            KindGroup.entries.forEachIndexed { i, g ->
+            groups.forEachIndexed { i, g ->
                 SegmentedButton(
                     selected = value.group == g,
                     onClick = { onChange(value.copy(group = g)) },
-                    shape = SegmentedButtonDefaults.itemShape(i, KindGroup.entries.size),
-                ) { Text(g.label) }
+                    shape = SegmentedButtonDefaults.itemShape(i, groups.size),
+                    // With four segments there is no room for the check mark.
+                    icon = if (groups.size > 3) ({}) else ({ SegmentedButtonDefaults.Icon(value.group == g) }),
+                ) {
+                    if (groups.size > 3) {
+                        Text(g.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                    } else {
+                        Text(g.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
 
@@ -182,6 +221,38 @@ fun ClassificationFields(
                     )
                 }
             }
+
+            KindGroup.TRANSFER -> {
+                ChoiceChips(
+                    title = "Von",
+                    options = accounts.map { it.id },
+                    selected = value.accountId,
+                    onSelect = { onChange(value.copy(accountId = it)) },
+                    label = { id -> accounts.firstOrNull { it.id == id }?.name.orEmpty() },
+                )
+                ChoiceChips(
+                    title = "Nach",
+                    options = accounts.filter { it.id != value.accountId }.map { it.id },
+                    selected = value.toAccountId ?: -1L,
+                    onSelect = { onChange(value.copy(toAccountId = it)) },
+                    label = { id -> accounts.firstOrNull { it.id == id }?.name.orEmpty() },
+                )
+                Text(
+                    "Geld wechselt nur das Konto – zählt weder als Einkommen noch als Ausgabe.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (value.group != KindGroup.TRANSFER && multipleAccounts && !(value.group == KindGroup.POT && value.potAction == TxKind.POT_ADJUSTMENT)) {
+            ChoiceChips(
+                title = "Konto",
+                options = accounts.map { it.id },
+                selected = value.accountId,
+                onSelect = { onChange(value.copy(accountId = it)) },
+                label = { id -> accounts.firstOrNull { it.id == id }?.name.orEmpty() },
+            )
         }
     }
 }

@@ -94,4 +94,6 @@ fun StandingOrderEntity.toTransaction(date: LocalDate) = TransactionEntity(
     potId = if (kind == TxKind.TO_POT || kind == TxKind.FROM_POT) potId else null,
     standingOrderId = id,
     dueDate = date,
+    accountId = accountId,
+    toAccountId = if (kind == TxKind.TRANSFER) toAccountId else null,
 )

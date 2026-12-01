@@ -1,14 +1,18 @@
 package com.moddingforge.ezplanner.data
 
 import androidx.room.withTransaction
+import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
+import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.EzDatabase
 import com.moddingforge.ezplanner.data.db.PotEntity
+import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.domain.toTransaction
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Everything the UI needs, in one place. */
 class EzRepository(
@@ -29,16 +34,21 @@ class EzRepository(
     private val potDao = db.pots()
     private val typeDao = db.expenseTypes()
     private val categoryDao = db.categories()
+    private val accountDao = db.accounts()
 
     val transactions: Flow<List<TransactionEntity>> = txDao.observeAll()
     val standingOrders: Flow<List<StandingOrderEntity>> = orderDao.observeAll()
     val pots: Flow<List<PotEntity>> = potDao.observeAll()
     val expenseTypes: Flow<List<ExpenseTypeEntity>> = typeDao.observeAll()
     val categories: Flow<List<CategoryEntity>> = categoryDao.observeAll()
+    val accounts: Flow<List<AccountEntity>> = accountDao.observeAll()
     val settings: Flow<Settings> = settingsStore.settings
 
-    /** Balance today; future-dated bookings are not included yet. Re-evaluated on every collection. */
+    /** Balance of all accounts today; future-dated bookings are not included yet. */
     val accountBalance: Flow<Long> = transactions.map { Ledger.accountBalance(it, LocalDate.now()) }
+
+    val accountBalances: Flow<Map<Long, Long>> =
+        combine(transactions, accounts) { all, accounts -> Ledger.accountBalances(all, accounts, LocalDate.now()) }
 
     val potBalances: Flow<Map<Long, Long>> =
         combine(transactions, pots) { all, pots -> Ledger.potBalances(all, pots, LocalDate.now()) }
@@ -61,15 +71,39 @@ class EzRepository(
         txDao.insertIgnore(tx)
     }
 
-    /** "Kontostand setzen": books the difference as an adjustment dated [date]. */
-    suspend fun setAccountBalance(targetCents: Long, date: LocalDate) {
+    /** "Kontostand setzen": books the difference on [accountId] as an adjustment dated [date]. */
+    suspend fun setAccountBalance(targetCents: Long, date: LocalDate, accountId: Long = DefaultData.MAIN_ACCOUNT) {
         // Balance on the chosen day, so later (planned) bookings stay untouched by the correction.
-        val current = Ledger.accountBalance(txDao.getAll(), date)
+        val current = Ledger.accountBalanceFor(txDao.getAll(), accountId, date)
         val diff = targetCents - current
         if (diff == 0L) return
         txDao.insert(
-            TransactionEntity(date = date, amountCents = diff, kind = TxKind.ADJUSTMENT, title = "Kontostand-Anpassung"),
+            TransactionEntity(
+                date = date, amountCents = diff, kind = TxKind.ADJUSTMENT, title = "Kontostand-Anpassung", accountId = accountId,
+            ),
         )
+    }
+
+    // --- Accounts ----------------------------------------------------------------------------
+
+    suspend fun saveAccount(account: AccountEntity) {
+        accountDao.upsert(account)
+    }
+
+    /**
+     * Deletes an unused account. An account with bookings or standing orders (and the main
+     * account) cannot be deleted; returns false then.
+     */
+    suspend fun deleteAccount(account: AccountEntity): Boolean {
+        if (account.id == DefaultData.MAIN_ACCOUNT) return false
+        return db.withTransaction {
+            if (txDao.countForAccount(account.id) > 0 || orderDao.countForAccount(account.id) > 0) {
+                false
+            } else {
+                accountDao.delete(account)
+                true
+            }
+        }
     }
 
     // --- Standing orders -------------------------------------------------------------------
@@ -129,18 +163,40 @@ class EzRepository(
     /**
      * Books every due occurrence (on or before [today]) of all active orders, each dated on its
      * due day. Missed days (app not opened) are caught up. Safe to call any number of times.
+     *
+     * Repayments of a debt pot stop once the debt is settled: the last rate is reduced to what is
+     * still open and the order ends with it, so it never pays into the minus.
      */
     suspend fun runDueStandingOrders(today: LocalDate = LocalDate.now()): Int = runMutex.withLock {
         db.withTransaction {
             var booked = 0
+            val pots = potDao.getAll().associateBy { it.id }
             for (order in orderDao.getActive()) {
                 val due = Schedule.dueOccurrences(order, today)
                 if (due.isEmpty()) continue
-                for ((_, date) in due) {
-                    val id = txDao.insertIgnore(order.toTransaction(date))
-                    if (id != -1L) booked++
+                val pot = order.potId?.let(pots::get)
+                val repays = pot != null && Ledger.repaymentKind(pot) == order.kind
+                var settledOn: LocalDate? = null
+                var nextIndex = order.nextIndex
+                for ((index, date) in due) {
+                    var tx = order.toTransaction(date)
+                    if (repays) {
+                        // What is open now - the debt may have been entered later than a caught-up due date.
+                        val open = Ledger.potBalances(txDao.getAll(), listOf(pot!!), maxOf(date, today)).getValue(pot.id)
+                        if (open <= 0) {
+                            settledOn = date.minusDays(1)
+                            break
+                        }
+                        if (tx.amountCents >= open) {
+                            tx = tx.copy(amountCents = open)
+                            settledOn = date
+                        }
+                    }
+                    if (txDao.insertIgnore(tx) != -1L) booked++
+                    nextIndex = index + 1
+                    if (settledOn != null) break
                 }
-                orderDao.upsert(order.copy(nextIndex = due.last().first + 1))
+                orderDao.upsert(order.copy(nextIndex = nextIndex, endDate = settledOn ?: order.endDate))
             }
             booked
         }
@@ -167,6 +223,67 @@ class EzRepository(
     /** Deletes the pot together with all its bookings and standing orders. */
     suspend fun deletePot(pot: PotEntity) = potDao.delete(pot)
 
+    /** Archives savings pots that reached their goal and have [PotEntity.archiveOnGoal] switched on. */
+    suspend fun archiveReachedGoals(balances: Map<Long, Long>) {
+        for (pot in potDao.getAll()) {
+            val target = pot.targetCents ?: continue
+            if (pot.kind != PotKind.SAVINGS || pot.archived || !pot.archiveOnGoal || target <= 0) continue
+            if ((balances[pot.id] ?: 0) >= target) potDao.upsert(pot.copy(archived = true))
+        }
+    }
+
+    // --- Budget debt ---------------------------------------------------------------------------
+
+    /**
+     * Keeps the "Budget-Überzug" debt pot in line with the bookings (see [BudgetDebt]). Only
+     * entries that differ are written, so calling it after every change is cheap.
+     */
+    suspend fun syncBudgetDebt(today: LocalDate = LocalDate.now()) = runMutex.withLock {
+        var s = settingsStore.current()
+        if (s.budgetDebt && s.budgetDebtSince == null) {
+            settingsStore.setBudgetDebt(true, YearMonth.from(today).toString())
+            s = settingsStore.current()
+        }
+        db.withTransaction {
+            val all = txDao.getAll()
+            val existing = all.filter(BudgetDebt::isAuto)
+            val wanted = if (s.budgetDebt) {
+                BudgetDebt.entries(all, typeDao.getAll(), s.monthlyBudgetCents, YearMonth.parse(s.budgetDebtSince!!), today)
+            } else {
+                emptyList()
+            }
+            var pot = potDao.getSystem(DefaultData.SYSTEM_BUDGET_DEBT)
+            if (wanted.isNotEmpty() && pot == null) {
+                val new = PotEntity(
+                    name = "Budget-Überzug", kind = PotKind.DEBT, person = "Budget", direction = DebtDirection.I_OWE,
+                    system = DefaultData.SYSTEM_BUDGET_DEBT,
+                    note = "Wird automatisch geführt: Überzieht ein Monat das Budget, steht der Betrag hier. " +
+                        "Nicht genutztes Budget in den Folgemonaten gleicht ihn wieder aus.",
+                )
+                pot = new.copy(id = potDao.upsert(new))
+            }
+            existing.filter { e -> wanted.none { it.key == e.autoKey } }.forEach { txDao.delete(it) }
+            for (w in wanted) {
+                val tx = TransactionEntity(
+                    date = w.date, amountCents = w.amountCents, kind = TxKind.POT_ADJUSTMENT, title = w.title,
+                    potId = pot!!.id, autoKey = w.key,
+                )
+                val e = existing.firstOrNull { it.autoKey == w.key }
+                when {
+                    e == null -> txDao.insert(tx)
+                    e.amountCents != tx.amountCents || e.date != tx.date || e.title != tx.title || e.potId != tx.potId ->
+                        txDao.update(tx.copy(id = e.id))
+                }
+            }
+        }
+    }
+
+    suspend fun setBudgetDebt(enabled: Boolean) {
+        val since = if (enabled) YearMonth.now().toString() else null
+        settingsStore.setBudgetDebt(enabled, since)
+        syncBudgetDebt()
+    }
+
     // --- Expense types & categories --------------------------------------------------------
 
     suspend fun saveExpenseType(type: ExpenseTypeEntity) {
@@ -189,9 +306,31 @@ class EzRepository(
 
     suspend fun deleteCategory(category: CategoryEntity) = categoryDao.delete(category)
 
+    // --- Order of lists ("Übersicht anpassen") --------------------------------------------------
+
+    suspend fun reorderPots(list: List<PotEntity>) = db.withTransaction {
+        list.forEachIndexed { i, p -> potDao.upsert(p.copy(sortOrder = i)) }
+    }
+
+    suspend fun reorderAccounts(list: List<AccountEntity>) = db.withTransaction {
+        list.forEachIndexed { i, a -> accountDao.upsert(a.copy(sortOrder = i)) }
+    }
+
+    suspend fun reorderExpenseTypes(list: List<ExpenseTypeEntity>) = db.withTransaction {
+        list.forEachIndexed { i, t -> typeDao.upsert(t.copy(sortOrder = i)) }
+    }
+
+    suspend fun reorderCategories(list: List<CategoryEntity>) = db.withTransaction {
+        list.forEachIndexed { i, c -> categoryDao.upsert(c.copy(sortOrder = i)) }
+    }
+
     // --- Settings ------------------------------------------------------------------------------
 
-    suspend fun setBudget(cents: Long) = settingsStore.setBudget(cents)
+    suspend fun setBudget(cents: Long) {
+        settingsStore.setBudget(cents)
+        syncBudgetDebt()
+    }
+
     suspend fun setWarnPercent(percent: Int) = settingsStore.setWarnPercent(percent)
 
     // --- Backup --------------------------------------------------------------------------------
@@ -203,6 +342,7 @@ class EzRepository(
         standingOrders = orderDao.getAll(),
         transactions = txDao.getAll(),
         settings = settingsStore.current(),
+        accounts = accountDao.getAll(),
     )
 
     /** Replaces all data with [snapshot]. */
@@ -213,6 +353,8 @@ class EzRepository(
             potDao.deleteAll()
             categoryDao.deleteAll()
             typeDao.deleteAll()
+            accountDao.deleteAll()
+            accountDao.insertAll(snapshot.accounts.ifEmpty { listOf(DefaultData.mainAccount) })
             typeDao.insertAll(snapshot.expenseTypes)
             categoryDao.insertAll(snapshot.categories)
             potDao.insertAll(snapshot.pots)
@@ -230,4 +372,5 @@ data class Snapshot(
     val standingOrders: List<StandingOrderEntity>,
     val transactions: List<TransactionEntity>,
     val settings: Settings,
+    val accounts: List<AccountEntity> = listOf(DefaultData.mainAccount),
 )

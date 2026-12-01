@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.PotEntity
@@ -71,6 +72,7 @@ private enum class Filter(val label: String, val matches: (TransactionEntity) ->
     EXPENSE("Ausgaben", { it.kind == TxKind.EXPENSE }),
     POTS("Sparen & Investieren", { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.POT_ADJUSTMENT }),
     ADJUST("Anpassungen", { it.kind == TxKind.ADJUSTMENT }),
+    TRANSFERS("Umbuchungen", { it.kind == TxKind.TRANSFER }),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +83,10 @@ fun HistoryScreen(nav: NavController) {
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
     val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
+    val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
+    val multipleAccounts = accounts.size > 1
+    // 0 = all accounts.
+    var accountFilter by rememberSaveable { mutableStateOf(0L) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     // Sub-filter for expenses: an expense type id (>0) or a category id (<0, negated); 0 = none.
@@ -96,6 +102,7 @@ fun HistoryScreen(nav: NavController) {
             val saving = tx.kind == TxKind.EXPENSE && tx.expenseTypeId in savingTypeIds
             if (saving) filter == Filter.ALL || filter == Filter.POTS else filter.matches(tx)
         }
+        .filter { tx -> accountFilter == 0L || tx.accountId == accountFilter || tx.toAccountId == accountFilter }
         .filter { tx ->
             when {
                 filter != Filter.EXPENSE || sub == 0L -> true
@@ -103,8 +110,9 @@ fun HistoryScreen(nav: NavController) {
                 else -> tx.categoryId == -sub
             }
         }
-    val totalIn = visible.sumOf { Ledger.accountDelta(it).coerceAtLeast(0) }
-    val totalOut = visible.sumOf { (-Ledger.accountDelta(it)).coerceAtLeast(0) }
+    fun delta(tx: TransactionEntity) = if (accountFilter == 0L) Ledger.accountDelta(tx) else Ledger.accountDeltaFor(tx, accountFilter)
+    val totalIn = visible.sumOf { delta(it).coerceAtLeast(0) }
+    val totalOut = visible.sumOf { (-delta(it)).coerceAtLeast(0) }
 
     fun delete(tx: TransactionEntity) {
         scope.launch {
@@ -129,8 +137,19 @@ fun HistoryScreen(nav: NavController) {
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(Filter.entries) { f ->
+                items(Filter.entries.filter { it != Filter.TRANSFERS || multipleAccounts }) { f ->
                     FilterChip(selected = filter == f, onClick = { filter = f; sub = 0 }, label = { Text(f.label) })
+                }
+            }
+            if (multipleAccounts) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { FilterChip(selected = accountFilter == 0L, onClick = { accountFilter = 0L }, label = { Text("Alle Konten") }) }
+                    items(accounts, key = { "a${it.id}" }) { a ->
+                        FilterChip(selected = accountFilter == a.id, onClick = { accountFilter = a.id }, label = { Text(a.name) })
+                    }
                 }
             }
             if (filter == Filter.EXPENSE) {
@@ -183,7 +202,7 @@ fun HistoryScreen(nav: NavController) {
                     }
                     items(list, key = { it.id }) { tx ->
                         SwipeToDelete(onDelete = { delete(tx) }) {
-                            HistoryItem(tx, types, categories, pots) { nav.navigate(Routes.editTransaction(tx.id)) }
+                            HistoryItem(tx, types, categories, pots, accounts, accountFilter) { nav.navigate(Routes.editTransaction(tx.id)) }
                         }
                     }
                 }
@@ -218,9 +237,12 @@ private fun HistoryItem(
     types: List<ExpenseTypeEntity>,
     categories: List<CategoryEntity>,
     pots: List<PotEntity>,
+    accounts: List<AccountEntity>,
+    accountFilter: Long,
     onClick: () -> Unit,
 ) {
-    val delta = Ledger.accountDelta(tx)
+    val delta = if (accountFilter == 0L) Ledger.accountDelta(tx) else Ledger.accountDeltaFor(tx, accountFilter)
+    fun accountName(id: Long?) = accounts.firstOrNull { it.id == id }?.name
     val pot = pots.firstOrNull { it.id == tx.potId }
     val category = categories.firstOrNull { it.id == tx.categoryId }
     val subtitle = when (tx.kind) {
@@ -228,9 +250,14 @@ private fun HistoryItem(
         TxKind.INCOME -> listOf(if (tx.incomeType == com.moddingforge.ezplanner.data.db.IncomeType.OTHER) "Sonstiges Einkommen" else "Einkommen")
         TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name, tx.kind.label())
         TxKind.ADJUSTMENT -> listOf(tx.kind.label())
+        TxKind.TRANSFER -> listOf("${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}")
+    }.let { parts ->
+        // With several accounts, show on which account it happened.
+        if (accounts.size > 1 && tx.kind != TxKind.TRANSFER && tx.kind != TxKind.POT_ADJUSTMENT) parts + listOfNotNull(accountName(tx.accountId)) else parts
     }.joinToString(" · ") + if (tx.date.isAfter(java.time.LocalDate.now())) " · geplant" else ""
     val (amountText, color) = when (tx.kind) {
         TxKind.POT_ADJUSTMENT -> Money.formatSigned(tx.amountCents) to Ez.money.transfer
+        TxKind.TRANSFER -> (if (accountFilter == 0L) Money.format(tx.amountCents) else Money.formatSigned(delta)) to Ez.money.transfer
         TxKind.ADJUSTMENT -> Money.formatSigned(delta) to Ez.money.adjustment
         TxKind.TO_POT, TxKind.FROM_POT -> Money.formatSigned(delta) to Ez.money.transfer
         else -> Money.formatSigned(delta) to if (tx.kind == TxKind.EXPENSE && types.any { it.id == tx.expenseTypeId && it.countsAsSaving }) Ez.money.transfer else if (delta >= 0) Ez.money.income else Ez.money.expense

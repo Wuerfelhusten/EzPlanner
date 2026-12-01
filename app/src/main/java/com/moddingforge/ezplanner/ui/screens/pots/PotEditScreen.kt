@@ -11,6 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -52,6 +55,7 @@ class PotForm : ViewModel() {
     /** Balance when the pot was opened for editing. */
     var loadedBalance by mutableStateOf<Long?>(null)
     var note by mutableStateOf("")
+    var archiveOnGoal by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
 }
 
@@ -77,6 +81,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             form.direction = p.direction ?: DebtDirection.OWES_ME
             form.target = p.targetCents?.let(Money::toInput).orEmpty()
             form.note = p.note
+            form.archiveOnGoal = p.archiveOnGoal
         }
     }
 
@@ -98,6 +103,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             direction = if (isDebt) form.direction else null,
             targetCents = if (isDebt) null else target,
             note = form.note.trim(),
+            archiveOnGoal = !isDebt && target != null && form.archiveOnGoal,
         )
         scope.launch {
             if (existing != null) {
@@ -182,6 +188,23 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             )
             if (!isDebt) {
                 MoneyField(form.target, { form.target = it }, "Sparziel (optional)")
+                if (form.target.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Bei erreichtem Ziel archivieren", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (form.archiveOnGoal) {
+                                    "Der Topf wandert ins Archiv, sobald das Ziel erreicht ist – Geld und Verlauf bleiben."
+                                } else {
+                                    "Aus: Der Topf bleibt in der Übersicht und zeigt „Ziel erreicht“."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = form.archiveOnGoal, onCheckedChange = { form.archiveOnGoal = it })
+                    }
+                }
             }
             if (existing != null) {
                 val diff = (Money.parse(form.initial) ?: form.loadedBalance ?: 0L) - (form.loadedBalance ?: 0L)

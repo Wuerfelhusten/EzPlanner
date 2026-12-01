@@ -43,6 +43,9 @@ import com.moddingforge.ezplanner.ui.screens.overview.OverviewScreen
 import com.moddingforge.ezplanner.ui.screens.pots.PotDetailScreen
 import com.moddingforge.ezplanner.ui.screens.pots.PotEditScreen
 import com.moddingforge.ezplanner.ui.screens.settings.SettingsScreen
+import com.moddingforge.ezplanner.ui.screens.settings.ArrangeScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 val LocalRepository = staticCompositionLocalOf<EzRepository> { error("No repository") }
 val LocalUpdater = staticCompositionLocalOf<Updater> { error("No updater") }
@@ -65,6 +68,8 @@ object Routes {
     fun newPot(kind: PotKind) = "potEdit?kind=${kind.name}"
     fun editPot(id: Long) = "potEdit?id=$id"
     const val SETTINGS = "settings"
+    fun settings(section: String) = "settings/$section"
+    const val ARRANGE = "arrange"
 }
 
 @Composable
@@ -73,6 +78,16 @@ fun EzApp() {
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBar = Tab.entries.any { it.route == currentRoute }
+
+    // Bookings the app keeps itself: the budget-debt pot and pots archived on reaching their goal.
+    val repo = LocalRepository.current
+    val transactions by repo.transactions.collectAsStateWithLifecycle(emptyList())
+    val settings by repo.settings.collectAsStateWithLifecycle(null)
+    val potBalances by repo.potBalances.collectAsStateWithLifecycle(emptyMap())
+    LaunchedEffect(transactions, settings?.monthlyBudgetCents, settings?.budgetDebt) {
+        if (settings != null) repo.syncBudgetDebt()
+    }
+    LaunchedEffect(potBalances) { repo.archiveReachedGoals(potBalances) }
 
     Scaffold(
         // Each screen handles its own insets (top bar, keyboard); only the bottom bar is padded here.
@@ -148,6 +163,11 @@ fun EzApp() {
                 PotEditScreen(nav, args.getLong("id"), PotKind.valueOf(args.getString("kind") ?: PotKind.SAVINGS.name))
             }
             composable(Routes.SETTINGS) { SettingsScreen(nav) }
+            composable(
+                "settings/{section}",
+                arguments = listOf(navArgument("section") { type = NavType.StringType }),
+            ) { entry -> SettingsScreen(nav, entry.arguments?.getString("section")) }
+            composable(Routes.ARRANGE) { ArrangeScreen(nav) }
         }
     }
 }

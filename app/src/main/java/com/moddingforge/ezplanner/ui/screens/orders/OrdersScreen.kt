@@ -68,6 +68,8 @@ fun OrdersScreen(nav: NavController) {
     val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
+    val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
+    fun accountName(id: Long?) = accounts.firstOrNull { it.id == id }?.name.orEmpty()
     var sort by rememberSaveable { mutableStateOf(Sort.AMOUNT) }
     val today = LocalDate.now()
 
@@ -87,6 +89,7 @@ fun OrdersScreen(nav: NavController) {
         types.sortedBy { it.countsAsSaving }.forEach { t -> add(Section("type-${t.id}", t.name, expenses.filter { it.expenseTypeId == t.id })) }
         add(Section("type-none", "Ausgaben ohne Typ", expenses.filter { it.expenseTypeId !in typeIds }))
         add(Section("saving", "Sparen & Töpfe", running.filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }))
+        add(Section("transfer", "Umbuchungen", running.filter { it.kind == TxKind.TRANSFER }))
         add(Section("stopped", "Pausiert / beendet", stopped, showPerMonth = false))
     }.filter { it.orders.isNotEmpty() }
 
@@ -189,7 +192,11 @@ fun OrdersScreen(nav: NavController) {
                             subtitleExtra = when (order.kind) {
                                 TxKind.EXPENSE -> categories.firstOrNull { it.id == order.categoryId }?.name
                                 TxKind.TO_POT, TxKind.FROM_POT -> pots.firstOrNull { it.id == order.potId }?.name
+                                TxKind.TRANSFER -> "${accountName(order.accountId)} → ${accountName(order.toAccountId)}"
                                 else -> null
+                            }.let { extra ->
+                                // With several accounts: from which account it is paid.
+                                if (accounts.size > 1 && order.kind != TxKind.TRANSFER) listOfNotNull(extra, accountName(order.accountId)).joinToString(" · ") else extra
                             },
                             onClick = { nav.navigate(Routes.editOrder(order.id)) },
                         )
@@ -248,7 +255,7 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
     val next = Schedule.nextDueDate(order)
     val color: Color = when {
         next == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        isSaving || order.kind == TxKind.TO_POT || order.kind == TxKind.FROM_POT -> Ez.money.transfer
+        isSaving || order.kind == TxKind.TO_POT || order.kind == TxKind.FROM_POT || order.kind == TxKind.TRANSFER -> Ez.money.transfer
         positive -> Ez.money.income
         else -> Ez.money.expense
     }
@@ -269,7 +276,7 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    Money.formatSigned(if (positive) order.amountCents else -order.amountCents),
+                    if (order.kind == TxKind.TRANSFER) Money.format(order.amountCents) else Money.formatSigned(if (positive) order.amountCents else -order.amountCents),
                     style = MaterialTheme.typography.titleMedium,
                     color = color,
                 )
@@ -289,7 +296,7 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
 private fun PlannedItem(tx: TransactionEntity, isSaving: Boolean, subtitle: String, onClick: () -> Unit) {
     val delta = Ledger.accountDelta(tx)
     val color = if (isSaving) Ez.money.transfer else when (tx.kind) {
-        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> Ez.money.transfer
+        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT, TxKind.TRANSFER -> Ez.money.transfer
         TxKind.ADJUSTMENT -> Ez.money.adjustment
         else -> if (delta >= 0) Ez.money.income else Ez.money.expense
     }

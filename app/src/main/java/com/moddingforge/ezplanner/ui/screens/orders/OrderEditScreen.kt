@@ -41,6 +41,7 @@ import androidx.navigation.NavController
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.PotKind
+import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import java.time.YearMonth
@@ -91,14 +92,20 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
     val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
+    val allAccounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(id) {
         if (form.loaded) return@LaunchedEffect
         form.loaded = true
         if (id == 0L) {
-            // Opened from a pot: pay into that pot.
-            if (initialPotId != null) form.cls = Classification(group = KindGroup.POT, potId = initialPotId, potAction = TxKind.TO_POT)
+            // Opened from a pot: pay into a savings pot, or pay off / get back a debt.
+            if (initialPotId != null) {
+                val pot = repo.getPot(initialPotId)
+                val action = pot?.let(Ledger::repaymentKind) ?: TxKind.TO_POT
+                form.cls = Classification(group = KindGroup.POT, potId = initialPotId, potAction = action)
+                if (pot?.kind == PotKind.DEBT && form.title.isBlank()) form.title = "Rate ${pot.person ?: pot.name}"
+            }
             return@LaunchedEffect
         }
         val o = repo.getStandingOrder(id)
@@ -109,7 +116,10 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
         form.existing = o
         form.title = o.title
         form.amount = Money.toInput(o.amountCents)
-        form.cls = Classification.of(o.kind, o.expenseTypeId, o.categoryId, o.incomeType, o.potId, DefaultData.TYPE_FIXED)
+        form.cls = Classification.of(
+            o.kind, o.expenseTypeId, o.categoryId, o.incomeType, o.potId, DefaultData.TYPE_FIXED,
+            accountId = o.accountId, toAccountId = o.toAccountId,
+        )
         form.interval = o.interval
         form.startDate = o.startDate
         form.hasEnd = o.endDate != null
@@ -122,8 +132,9 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
     }
 
     val existing = form.existing
-    val pots = allPots.filter { !it.archived || it.id == form.cls.potId }
+    val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId) }
     val selectedPot = pots.firstOrNull { it.id == form.cls.potId }
+    val accounts = allAccounts.filter { !it.archived || it.id == form.cls.accountId || it.id == form.cls.toAccountId }
     val today = LocalDate.now()
 
     val draft = StandingOrderEntity(
@@ -141,15 +152,17 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
         potId = if (form.cls.group == KindGroup.POT) form.cls.potId else null,
         active = existing?.active ?: true,
         note = form.note.trim(),
+        accountId = form.cls.accountId,
+        toAccountId = if (form.cls.kind == TxKind.TRANSFER) form.cls.toAccountId else null,
     )
 
     fun save() {
         val cents = Money.parse(form.amount)
         val titleOk = form.title.isNotBlank()
         val amountOk = cents != null && cents > 0
-        val potOk = form.cls.group != KindGroup.POT || selectedPot != null
+        val clsOk = form.cls.isComplete(pots)
         val endOk = !form.hasEnd || !form.endDate.isBefore(form.startDate)
-        if (!titleOk || !amountOk || !potOk || !endOk) {
+        if (!titleOk || !amountOk || !clsOk || !endOk) {
             form.showErrors = true
             return
         }
@@ -204,6 +217,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 types = types,
                 categories = categories,
                 pots = pots,
+                accounts = accounts,
                 allowPotAdjustment = false,
                 showError = form.showErrors,
                 onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
@@ -233,7 +247,10 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SchedulePreview(draft, isNew = existing == null, today = today, potLabel = selectedPot.actionLabel(draft.kind))
+            SchedulePreview(
+                draft, isNew = existing == null, today = today, potLabel = selectedPot.actionLabel(draft.kind),
+                endsWhenSettled = selectedPot != null && Ledger.repaymentKind(selectedPot) == draft.kind,
+            )
 
             val last = form.lastBooking
             if (existing != null && last != null) {
@@ -286,7 +303,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
 }
 
 @Composable
-private fun SchedulePreview(draft: StandingOrderEntity, isNew: Boolean, today: LocalDate, potLabel: String) {
+private fun SchedulePreview(draft: StandingOrderEntity, isNew: Boolean, today: LocalDate, potLabel: String, endsWhenSettled: Boolean) {
     val catchUp = if (isNew) Schedule.dueOccurrences(draft, today) else emptyList()
     val upcoming = generateSequence(0) { it + 1 }
         .map { Schedule.dueDate(draft, it) }
@@ -303,6 +320,14 @@ private fun SchedulePreview(draft: StandingOrderEntity, isNew: Boolean, today: L
         )
         if (draft.kind == TxKind.TO_POT || draft.kind == TxKind.FROM_POT) {
             Text("Vorgang: $potLabel", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (endsWhenSettled) {
+            Text(
+                "Endet automatisch, sobald die Schuld beglichen ist – die letzte Rate wird auf den Restbetrag gekürzt.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
         when {
             catchUp.size == 1 && catchUp[0].second == today ->

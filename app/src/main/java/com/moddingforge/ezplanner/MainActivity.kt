@@ -7,6 +7,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.moddingforge.ezplanner.ui.EzApp
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.LocalUpdater
@@ -17,13 +19,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is always dark, so system bar icons are always light.
+        // Transparent bars; EzTheme switches the icon color between light and dark.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            EzTheme {
+            val settings by app.repository.settings.collectAsState(initial = null)
+            // Wait for the stored look to avoid a flash of the default colors.
+            val s = settings ?: return@setContent
+            EzTheme(s) {
                 CompositionLocalProvider(
                     LocalRepository provides app.repository,
                     LocalUpdater provides app.updater,

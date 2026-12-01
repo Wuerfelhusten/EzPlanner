@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -36,25 +38,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.data.OverviewBlock
 import com.moddingforge.ezplanner.data.Settings
+import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.DebtDirection
+import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.BudgetState
+import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.MonthSummaryCalculator
+import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.components.AmountRow
 import com.moddingforge.ezplanner.ui.components.BudgetBar
+import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.monthName
 import com.moddingforge.ezplanner.ui.screens.booking.SetBalanceDialog
 import com.moddingforge.ezplanner.ui.subtitle
 import com.moddingforge.ezplanner.ui.theme.Ez
-import com.moddingforge.ezplanner.domain.Ledger
-import com.moddingforge.ezplanner.domain.Schedule
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -63,13 +70,15 @@ import java.time.YearMonth
 fun OverviewScreen(nav: NavController) {
     val repo = LocalRepository.current
     val balance by repo.accountBalance.collectAsStateWithLifecycle(0L)
+    val accountBalances by repo.accountBalances.collectAsStateWithLifecycle(emptyMap())
+    val allAccounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     val transactions by repo.transactions.collectAsStateWithLifecycle(emptyList())
     val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val potBalances by repo.potBalances.collectAsStateWithLifecycle(emptyMap())
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val settings by repo.settings.collectAsStateWithLifecycle(Settings())
-
     val orders by repo.standingOrders.collectAsStateWithLifecycle(emptyList())
+
     val month = YearMonth.now()
     // Expected balance at the end of the month: future-dated bookings + standing orders not yet booked.
     val projected = remember(transactions, orders, month) {
@@ -79,14 +88,18 @@ fun OverviewScreen(nav: NavController) {
     val summary = remember(transactions, types, month) {
         MonthSummaryCalculator.calculate(month, transactions, types, emptyList())
     }
-    val budget = BudgetState(settings.monthlyBudgetCents, summary.budgetUsed, settings.warnPercent)
-    var showBalanceDialog by remember { mutableStateOf(false) }
+    val carried = if (settings.budgetDebt) BudgetDebt.carriedInto(transactions, month) else 0L
+    val budget = BudgetState(settings.monthlyBudgetCents, summary.budgetUsed, settings.warnPercent, carried)
+    var balanceDialogFor by remember { mutableStateOf<Long?>(null) }
     var showArchived by rememberSaveable { mutableStateOf(false) }
 
+    // An archived account still shows up while money is on it.
+    val accounts = allAccounts.filter { !it.archived || (accountBalances[it.id] ?: 0L) != 0L }
     val activePots = pots.filter { !it.archived }
     val savings = activePots.filter { it.kind == PotKind.SAVINGS }
     val debts = activePots.filter { it.kind == PotKind.DEBT }
     val archived = pots.filter { it.archived }
+    val blocks = settings.overviewOrder.filter { it !in settings.overviewHidden }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -94,6 +107,9 @@ fun OverviewScreen(nav: NavController) {
             TopAppBar(
                 title = { Text("Übersicht") },
                 actions = {
+                    IconButton(onClick = { nav.navigate(Routes.ARRANGE) }) {
+                        Icon(Icons.Default.ViewAgenda, "Übersicht anpassen")
+                    }
                     IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) {
                         Icon(Icons.Default.Settings, "Einstellungen")
                     }
@@ -113,65 +129,36 @@ fun OverviewScreen(nav: NavController) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                SectionCard(title = "Kontostand", onClick = { showBalanceDialog = true }) {
-                    Text(
-                        Money.format(balance),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = if (balance < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (projected != balance) {
-                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Ende ${month.monthName()} voraussichtlich",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                Money.format(projected),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (projected < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Text(
-                            "inkl. geplanter Buchungen und Daueraufträge bis zum Monatsende",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            blocks.forEach { block ->
+                item(key = block.name) {
+                    when (block) {
+                        OverviewBlock.ACCOUNTS -> AccountsCard(
+                            accounts = accounts,
+                            balances = accountBalances,
+                            total = balance,
+                            projected = projected,
+                            month = month,
+                            onOpen = { balanceDialogFor = it },
+                        )
+                        OverviewBlock.BUDGET -> BudgetCard(month, budget, onSetBudget = { nav.navigate(Routes.SETTINGS) })
+                        OverviewBlock.SAVINGS -> PotSection(
+                            title = "Spartöpfe",
+                            pots = savings,
+                            balances = potBalances,
+                            addLabel = "Spartopf hinzufügen",
+                            onAdd = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
+                            onOpen = { nav.navigate(Routes.pot(it.id)) },
+                        )
+                        OverviewBlock.DEBTS -> PotSection(
+                            title = "Schuldentöpfe",
+                            pots = debts,
+                            balances = potBalances,
+                            addLabel = "Schuldentopf hinzufügen",
+                            onAdd = { nav.navigate(Routes.newPot(PotKind.DEBT)) },
+                            onOpen = { nav.navigate(Routes.pot(it.id)) },
                         )
                     }
-                    Text(
-                        "Tippen, um den Kontostand zu korrigieren",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
                 }
-            }
-
-            item {
-                BudgetCard(month, budget, onSetBudget = { nav.navigate(Routes.SETTINGS) })
-            }
-
-            item {
-                PotSection(
-                    title = "Spartöpfe",
-                    pots = savings,
-                    balances = potBalances,
-                    addLabel = "Spartopf hinzufügen",
-                    onAdd = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
-                    onOpen = { nav.navigate(Routes.pot(it.id)) },
-                )
-            }
-            item {
-                PotSection(
-                    title = "Schuldentöpfe",
-                    pots = debts,
-                    balances = potBalances,
-                    addLabel = "Schuldentopf hinzufügen",
-                    onAdd = { nav.navigate(Routes.newPot(PotKind.DEBT)) },
-                    onOpen = { nav.navigate(Routes.pot(it.id)) },
-                )
             }
 
             if (archived.isNotEmpty()) {
@@ -192,8 +179,72 @@ fun OverviewScreen(nav: NavController) {
         }
     }
 
-    if (showBalanceDialog) {
-        SetBalanceDialog(currentBalance = balance, onDismiss = { showBalanceDialog = false })
+    balanceDialogFor?.let { SetBalanceDialog(it, onDismiss = { balanceDialogFor = null }) }
+}
+
+/** One account: the familiar "Kontostand" card. Several: one row per account plus the total. */
+@Composable
+private fun AccountsCard(
+    accounts: List<AccountEntity>,
+    balances: Map<Long, Long>,
+    total: Long,
+    projected: Long,
+    month: YearMonth,
+    onOpen: (Long) -> Unit,
+) {
+    val single = accounts.size <= 1
+    SectionCard(
+        title = if (single) "Kontostand" else "Konten",
+        onClick = if (single) ({ onOpen(accounts.firstOrNull()?.id ?: DefaultData.MAIN_ACCOUNT) }) else null,
+    ) {
+        if (!single) {
+            accounts.forEach { a ->
+                val b = balances[a.id] ?: 0L
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpen(a.id) }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(a.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(Money.format(b), style = MaterialTheme.typography.titleMedium, color = if (b < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Gesamt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            Money.format(total),
+            style = if (single) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium,
+            color = if (total < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface,
+        )
+        if (projected != total) {
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Ende ${month.monthName()} voraussichtlich",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    Money.format(projected),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (projected < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                "inkl. geplanter Buchungen und Daueraufträge bis zum Monatsende",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            if (single) "Tippen, um den Kontostand zu korrigieren" else "Konto antippen, um seinen Stand zu korrigieren",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
@@ -220,12 +271,13 @@ fun BudgetCard(month: YearMonth, budget: BudgetState, onSetBudget: () -> Unit) {
             color = color,
         )
         Text(
-            if (budget.isOver) "über dem Budget" else "noch verfügbar",
+            if (budget.isOver) "über dem Budget – wird als Schuld vorgemerkt" else "noch verfügbar",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         BudgetBar(budget.ratio, color)
         AmountRow("Verbraucht", budget.used, indent = true)
+        if (budget.carried > 0) AmountRow("Offen aus Vormonaten", budget.carried, indent = true, color = Ez.money.expense)
         AmountRow("Budget", budget.budget, indent = true)
         if (budget.isWarning) {
             Text(
@@ -298,11 +350,19 @@ fun PotRow(pot: PotEntity, balance: Long) {
     }
     val target = pot.targetCents
     if (pot.kind == PotKind.SAVINGS && target != null && target > 0) {
-        BudgetBar(balance.toFloat() / target, Ez.money.transfer)
-        Text(
-            "${(balance * 100 / target).coerceAtLeast(0)} % von ${Money.format(target)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val reached = balance >= target
+        BudgetBar(balance.toFloat() / target, if (reached) Ez.money.income else Ez.money.transfer)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (reached) {
+                Icon(Icons.Default.CheckCircle, null, tint = Ez.money.income, modifier = Modifier.padding(end = 4.dp))
+                Text("Ziel erreicht · ", style = MaterialTheme.typography.bodySmall, color = Ez.money.income)
+            }
+            Text(
+                "${(balance * 100 / target).coerceAtLeast(0)} % von ${Money.format(target)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HSpace(0)
+        }
     }
 }

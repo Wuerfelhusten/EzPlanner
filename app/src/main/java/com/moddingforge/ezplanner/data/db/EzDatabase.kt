@@ -15,8 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PotEntity::class,
         ExpenseTypeEntity::class,
         CategoryEntity::class,
+        AccountEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -26,12 +27,13 @@ abstract class EzDatabase : RoomDatabase() {
     abstract fun pots(): PotDao
     abstract fun expenseTypes(): ExpenseTypeDao
     abstract fun categories(): CategoryDao
+    abstract fun accounts(): AccountDao
 
     companion object {
         fun create(context: Context): EzDatabase =
             Room.databaseBuilder(context, EzDatabase::class.java, "ezplanner.db")
                 .addCallback(SeedCallback)
-                .addMigrations(Migration1To2, Migration2To3)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
                 .build()
     }
 }
@@ -57,9 +59,29 @@ private object Migration2To3 : Migration(2, 3) {
     }
 }
 
+/** 2.6.0: several accounts, transfers, pot options, bookings maintained by the app. */
+private object Migration3To4 : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `accounts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, `archived` INTEGER NOT NULL)",
+        )
+        db.execSQL("INSERT INTO accounts (id, name, sortOrder, archived) VALUES (1, '${DefaultData.MAIN_ACCOUNT_NAME}', 0, 0)")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN accountId INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN toAccountId INTEGER")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN autoKey TEXT")
+        db.execSQL("ALTER TABLE standing_orders ADD COLUMN accountId INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE standing_orders ADD COLUMN toAccountId INTEGER")
+        db.execSQL("ALTER TABLE pots ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE pots ADD COLUMN archiveOnGoal INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE pots ADD COLUMN system TEXT")
+    }
+}
+
 /** Default data for a fresh install. Ids of the built-in expense types are fixed (see [DefaultData]). */
 private object SeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO accounts (id, name, sortOrder, archived) VALUES (1, '${DefaultData.MAIN_ACCOUNT_NAME}', 0, 0)")
         DefaultData.expenseTypes.forEach {
             db.execSQL(
                 "INSERT INTO expense_types (id, name, countsTowardBudget, sortOrder, builtin, countsAsSaving) VALUES (?, ?, ?, ?, ?, ?)",
@@ -76,6 +98,13 @@ private object SeedCallback : RoomDatabase.Callback() {
 }
 
 object DefaultData {
+    const val MAIN_ACCOUNT = 1L
+    const val MAIN_ACCOUNT_NAME = "Girokonto"
+    /** [PotEntity.system] of the pot that collects an overdrawn monthly budget. */
+    const val SYSTEM_BUDGET_DEBT = "budget-debt"
+
+    val mainAccount = AccountEntity(MAIN_ACCOUNT, MAIN_ACCOUNT_NAME, 0)
+
     const val TYPE_FIXED = 1L
     const val TYPE_BUDGET = 2L
     const val TYPE_SPECIAL = 3L
