@@ -12,12 +12,20 @@ import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.data.db.ExchangeRateEntity
+import com.moddingforge.ezplanner.data.rates.EcbRates
 import com.moddingforge.ezplanner.domain.BudgetDebt
+import com.moddingforge.ezplanner.domain.Fx
+import com.moddingforge.ezplanner.domain.RateTable
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.domain.toTransaction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,6 +43,7 @@ class EzRepository(
     private val typeDao = db.expenseTypes()
     private val categoryDao = db.categories()
     private val accountDao = db.accounts()
+    private val rateDao = db.exchangeRates()
 
     val transactions: Flow<List<TransactionEntity>> = txDao.observeAll()
     val standingOrders: Flow<List<StandingOrderEntity>> = orderDao.observeAll()
@@ -44,14 +53,24 @@ class EzRepository(
     val accounts: Flow<List<AccountEntity>> = accountDao.observeAll()
     val settings: Flow<Settings> = settingsStore.settings
 
-    /** Balance of all accounts today; future-dated bookings are not included yet. */
-    val accountBalance: Flow<Long> = transactions.map { Ledger.accountBalance(it, LocalDate.now()) }
+    val rates: Flow<RateTable> = rateDao.observeAll().map(::rateTable)
 
+    /** Conversion between the account currencies and the base currency. */
+    val fx: Flow<Fx> = combine(accounts, rates, settings.map { it.baseCurrency }.distinctUntilChanged()) { accounts, rates, base ->
+        Fx(base, accounts.associate { it.id to it.currency }, rates)
+    }
+
+    private suspend fun currentFx(): Fx = fx.first()
+
+    /** Balance of all accounts today in the base currency; future-dated bookings are not included yet. */
+    val accountBalance: Flow<Long> = combine(transactions, fx) { all, fx -> Ledger.accountBalance(all, LocalDate.now(), fx) }
+
+    /** Per account, in the account's currency. */
     val accountBalances: Flow<Map<Long, Long>> =
-        combine(transactions, accounts) { all, accounts -> Ledger.accountBalances(all, accounts, LocalDate.now()) }
+        combine(transactions, accounts, fx) { all, accounts, fx -> Ledger.accountBalances(all, accounts, LocalDate.now(), fx) }
 
     val potBalances: Flow<Map<Long, Long>> =
-        combine(transactions, pots) { all, pots -> Ledger.potBalances(all, pots, LocalDate.now()) }
+        combine(transactions, pots, fx) { all, pots, fx -> Ledger.potBalances(all, pots, LocalDate.now(), fx) }
 
     fun observePot(id: Long): Flow<PotEntity?> = potDao.observe(id)
     fun observePotTransactions(potId: Long): Flow<List<TransactionEntity>> = txDao.observeForPot(potId)
@@ -74,7 +93,7 @@ class EzRepository(
     /** "Kontostand setzen": books the difference on [accountId] as an adjustment dated [date]. */
     suspend fun setAccountBalance(targetCents: Long, date: LocalDate, accountId: Long = DefaultData.MAIN_ACCOUNT) {
         // Balance on the chosen day, so later (planned) bookings stay untouched by the correction.
-        val current = Ledger.accountBalanceFor(txDao.getAll(), accountId, date)
+        val current = Ledger.accountBalanceFor(txDao.getAll(), accountId, date, currentFx())
         val diff = targetCents - current
         if (diff == 0L) return
         txDao.insert(
@@ -87,8 +106,46 @@ class EzRepository(
     // --- Accounts ----------------------------------------------------------------------------
 
     suspend fun saveAccount(account: AccountEntity) {
-        accountDao.upsert(account)
+        // The currency is fixed once something was booked on the account.
+        val old = accountDao.getAll().firstOrNull { it.id == account.id }
+        val locked = old != null && old.currency != account.currency &&
+            (txDao.countForAccount(account.id) > 0 || orderDao.countForAccount(account.id) > 0)
+        accountDao.upsert(if (locked) account.copy(currency = old!!.currency) else account)
+        if (!locked && account.currency != (old?.currency ?: "EUR")) updateRates()
     }
+
+    /** True once an account has bookings or standing orders: its currency can no longer change. */
+    suspend fun isAccountUsed(accountId: Long): Boolean =
+        txDao.countForAccount(accountId) > 0 || orderDao.countForAccount(accountId) > 0
+
+    // --- Exchange rates ------------------------------------------------------------------------
+
+    private val rateMutex = Mutex()
+    @Volatile private var lastRateAttempt = 0L
+
+    /**
+     * Loads the ECB reference rates when another currency than the euro is in use: the last
+     * 90 days the first time, afterwards once a day. Errors (offline) are ignored; the last
+     * known rates are used meanwhile. Returns false if loading failed.
+     */
+    suspend fun updateRates(force: Boolean = false): Boolean = rateMutex.withLock {
+        val base = settingsStore.current().baseCurrency
+        val needed = base != RateTable.EUR || accountDao.getAll().any { it.currency != RateTable.EUR }
+        if (!needed && !force) return@withLock true
+        val latest = rateDao.latestDate()
+        val now = System.currentTimeMillis()
+        if (!force && latest != null && (latest >= LocalDate.now() || now - lastRateAttempt < 60 * 60 * 1000)) return@withLock true
+        lastRateAttempt = now
+        runCatching {
+            val history = latest == null || latest.isBefore(LocalDate.now().minusDays(80))
+            val fetched = withContext(Dispatchers.IO) { EcbRates.fetch(history) }
+            check(fetched.isNotEmpty()) { "no rates" }
+            rateDao.upsertAll(fetched)
+        }.onFailure { android.util.Log.w("Ez.Rates", "loading rates failed", it) }.isSuccess
+    }
+
+    private fun rateTable(list: List<ExchangeRateEntity>): RateTable =
+        RateTable(list.groupBy { it.currency }.mapValues { (_, l) -> l.associate { it.date to it.perEur } })
 
     /**
      * Deletes an unused account. An account with bookings or standing orders (and the main
@@ -170,6 +227,7 @@ class EzRepository(
     suspend fun runDueStandingOrders(today: LocalDate = LocalDate.now()): Int = runMutex.withLock {
         db.withTransaction {
             var booked = 0
+            val fx = currentFx()
             val pots = potDao.getAll().associateBy { it.id }
             for (order in orderDao.getActive()) {
                 val due = Schedule.dueOccurrences(order, today)
@@ -182,13 +240,14 @@ class EzRepository(
                     var tx = order.toTransaction(date)
                     if (repays) {
                         // What is open now - the debt may have been entered later than a caught-up due date.
-                        val open = Ledger.potBalances(txDao.getAll(), listOf(pot!!), maxOf(date, today)).getValue(pot.id)
+                        // Pots are kept in the base currency, the rate in the account's currency.
+                        val open = Ledger.potBalances(txDao.getAll(), listOf(pot!!), maxOf(date, today), fx).getValue(pot.id)
                         if (open <= 0) {
                             settledOn = date.minusDays(1)
                             break
                         }
-                        if (tx.amountCents >= open) {
-                            tx = tx.copy(amountCents = open)
+                        if (fx.toBase(tx) >= open) {
+                            tx = tx.copy(amountCents = fx.convert(open, fx.base, fx.currencyOf(tx.accountId), date))
                             settledOn = date
                         }
                     }
@@ -208,14 +267,14 @@ class EzRepository(
     suspend fun savePot(pot: PotEntity): Long = potDao.upsert(pot).let { if (it == -1L) pot.id else it }
 
     suspend fun getPotBalance(pot: PotEntity): Long =
-        Ledger.potBalances(txDao.getAll(), listOf(pot), LocalDate.now()).getValue(pot.id)
+        Ledger.potBalances(txDao.getAll(), listOf(pot), LocalDate.now(), currentFx()).getValue(pot.id)
 
     /** Saves [pot] and, if [targetCents] is given, corrects its balance (pot only, no account booking). */
     suspend fun savePotWithBalance(pot: PotEntity, targetCents: Long?) {
         db.withTransaction {
             val saved = pot.copy(id = savePot(pot))
             if (targetCents != null) {
-                Ledger.potCorrection(txDao.getAll(), saved, targetCents, LocalDate.now())?.let { txDao.insert(it) }
+                Ledger.potCorrection(txDao.getAll(), saved, targetCents, LocalDate.now(), currentFx())?.let { txDao.insert(it) }
             }
         }
     }
@@ -248,7 +307,7 @@ class EzRepository(
             val all = txDao.getAll()
             val existing = all.filter(BudgetDebt::isAuto)
             val wanted = if (s.budgetDebt) {
-                BudgetDebt.entries(all, typeDao.getAll(), s.monthlyBudgetCents, YearMonth.parse(s.budgetDebtSince!!), today)
+                BudgetDebt.entries(all, typeDao.getAll(), s.monthlyBudgetCents, YearMonth.parse(s.budgetDebtSince!!), today, currentFx())
             } else {
                 emptyList()
             }
@@ -332,6 +391,22 @@ class EzRepository(
     }
 
     suspend fun setWarnPercent(percent: Int) = settingsStore.setWarnPercent(percent)
+
+    /**
+     * New main currency. Nothing is converted: budget and pot corrections keep their numbers.
+     * Accounts still empty and in the old main currency move along with it.
+     */
+    suspend fun setBaseCurrency(code: String) {
+        val old = settingsStore.current().baseCurrency
+        if (code == old) return
+        db.withTransaction {
+            for (a in accountDao.getAll()) {
+                if (a.currency == old && !isAccountUsed(a.id)) accountDao.upsert(a.copy(currency = code))
+            }
+        }
+        settingsStore.setBaseCurrency(code)
+        updateRates()
+    }
 
     // --- Backup --------------------------------------------------------------------------------
 

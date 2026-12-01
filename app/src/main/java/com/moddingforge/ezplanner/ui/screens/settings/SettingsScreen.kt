@@ -3,6 +3,7 @@ package com.moddingforge.ezplanner.ui.screens.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
@@ -70,14 +72,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.moddingforge.ezplanner.BuildConfig
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.Snapshot
+import com.moddingforge.ezplanner.data.backup.BackupException
 import com.moddingforge.ezplanner.data.backup.BackupManager
 import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
@@ -95,6 +101,7 @@ import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.MoneyField
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.components.updateStatusText
+import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.theme.AccentColors
 import com.moddingforge.ezplanner.ui.theme.BackgroundPreset
 import com.moddingforge.ezplanner.ui.theme.DarkBackgrounds
@@ -115,13 +122,14 @@ private val Palette = listOf(
 )
 
 /** The pages of the settings, reached from the start page. */
-enum class SettingsSection(val key: String, val title: String, val subtitle: String, val icon: ImageVector) {
-    BUDGET("budget", "Monatsbudget", "Budget, Warnung, Überzug als Schuld", Icons.Default.Savings),
-    ACCOUNTS("accounts", "Konten", "Girokonto, Tagesgeld, Urlaubskonto …", Icons.Default.AccountBalance),
-    TYPES("types", "Ausgabentypen & Kategorien", "Was zum Budget oder als Sparen zählt, Farben", Icons.Default.Category),
-    APPEARANCE("appearance", "Darstellung", "Hell, dunkel, Material You, eigene Farben", Icons.Default.Palette),
-    BACKUP("backup", "Datensicherung", "Backup, Wiederherstellen, CSV-Export", Icons.Default.Backup),
-    ABOUT("about", "App", "Version, Updates, Änderungen", Icons.Default.Info),
+enum class SettingsSection(val key: String, @StringRes val titleRes: Int, @StringRes val subtitleRes: Int, val icon: ImageVector) {
+    BUDGET("budget", R.string.settings_section_budget, R.string.settings_section_budget_subtitle, Icons.Default.Savings),
+    ACCOUNTS("accounts", R.string.settings_accounts, R.string.settings_section_accounts_subtitle, Icons.Default.AccountBalance),
+    TYPES("types", R.string.settings_section_types, R.string.settings_section_types_subtitle, Icons.Default.Category),
+    APPEARANCE("appearance", R.string.settings_section_appearance, R.string.settings_section_appearance_subtitle, Icons.Default.Palette),
+    REGION("region", R.string.region_title, R.string.region_subtitle, Icons.Default.Language),
+    BACKUP("backup", R.string.settings_section_backup, R.string.settings_section_backup_subtitle, Icons.Default.Backup),
+    ABOUT("about", R.string.settings_section_about, R.string.settings_section_about_subtitle, Icons.Default.Info),
 }
 
 @Composable
@@ -159,16 +167,16 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
             runCatching { writeText(context, uri, BackupManager.toJson(repo.snapshot())) }
-                .onSuccess { message("Backup gespeichert") }
-                .onFailure { message("Backup fehlgeschlagen: ${it.message}") }
+                .onSuccess { message(context.getString(R.string.settings_backup_saved)) }
+                .onFailure { message(context.getString(R.string.settings_backup_failed, "${it.message}")) }
         }
     }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching { writeText(context, uri, BackupManager.toCsv(repo.snapshot())) }
-                .onSuccess { message("CSV exportiert") }
-                .onFailure { message("Export fehlgeschlagen: ${it.message}") }
+            runCatching { writeText(context, uri, BackupManager.toCsv(context, repo.snapshot())) }
+                .onSuccess { message(context.getString(R.string.settings_csv_exported)) }
+                .onFailure { message(context.getString(R.string.settings_export_failed, "${it.message}")) }
         }
     }
     val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -176,12 +184,12 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
         scope.launch {
             runCatching { BackupManager.fromJson(readText(context, uri)) }
                 .onSuccess { pendingImport = it }
-                .onFailure { message(it.message ?: "Import fehlgeschlagen") }
+                .onFailure { message(importError(context, it)) }
         }
     }
 
     Scaffold(
-        topBar = { BackTopBar(section?.title ?: "Einstellungen", { nav.popBackStack() }) },
+        topBar = { BackTopBar(stringResource(section?.titleRes ?: R.string.settings_title), { nav.popBackStack() }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -197,23 +205,20 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                 null -> {
                     SettingsSection.entries.forEach { s ->
                         if (s == SettingsSection.BACKUP) {
-                            HubRow(Icons.Default.ViewAgenda, "Übersicht anpassen", "Bausteine und Reihenfolge der Töpfe, Typen, Kategorien") {
+                            HubRow(Icons.Default.ViewAgenda, stringResource(R.string.settings_arrange_title), stringResource(R.string.settings_arrange_subtitle)) {
                                 nav.navigate(Routes.ARRANGE)
                             }
                         }
-                        HubRow(s.icon, s.title, s.subtitle) { nav.navigate(Routes.settings(s.key)) }
+                        HubRow(s.icon, stringResource(s.titleRes), stringResource(s.subtitleRes)) { nav.navigate(Routes.settings(s.key)) }
                     }
                 }
 
                 SettingsSection.BUDGET -> {
-                    SectionCard(title = "Monatsbudget") {
-                        Hint(
-                            "Nur Ausgaben, deren Typ „Budget“ zählt, werden vom Budget abgezogen. " +
-                                "Fixkosten und Sonderausgaben (Werkstatt, Urlaub …) bleiben außen vor.",
-                        )
+                    SectionCard(title = stringResource(R.string.settings_section_budget)) {
+                        Hint(stringResource(R.string.settings_budget_hint))
                         val input = budgetInput.orEmpty()
-                        MoneyField(input, { budgetInput = it }, "Budget pro Monat", modifier = Modifier.padding(top = 8.dp))
-                        Text("Warnung ab ${warn.toInt()} % verbraucht", modifier = Modifier.padding(top = 8.dp))
+                        MoneyField(input, { budgetInput = it }, stringResource(R.string.settings_budget_per_month), modifier = Modifier.padding(top = 8.dp))
+                        Text(stringResource(R.string.settings_budget_warn, warn.toInt()), modifier = Modifier.padding(top = 8.dp))
                         Slider(
                             value = warn,
                             onValueChange = { warn = it },
@@ -227,30 +232,26 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                             onClick = {
                                 scope.launch {
                                     repo.setBudget(parsed ?: 0)
-                                    message("Budget gespeichert")
+                                    message(context.getString(R.string.settings_budget_saved))
                                 }
                             },
-                        ) { Text("Budget speichern") }
+                        ) { Text(stringResource(R.string.settings_budget_save)) }
                     }
-                    SectionCard(title = "Überzogenes Budget") {
+                    SectionCard(title = stringResource(R.string.settings_budget_over)) {
                         SwitchRow(
-                            "Als Schuldentopf führen",
+                            stringResource(R.string.settings_budget_debt_switch),
                             settings?.budgetDebt ?: true,
                         ) { on -> scope.launch { repo.setBudgetDebt(on) } }
-                        Hint(
-                            "Überziehst du das Budget, legt die App automatisch den Schuldentopf „Budget-Überzug“ an. " +
-                                "Im Folgemonat steht dir entsprechend weniger zur Verfügung, und was du vom Budget nicht " +
-                                "brauchst, gleicht die Schuld wieder aus. Das Konto wird dabei nicht verändert.",
-                        )
+                        Hint(stringResource(R.string.settings_budget_debt_hint))
                     }
                 }
 
                 SettingsSection.ACCOUNTS -> {
                     SectionCard(
-                        title = "Konten",
+                        title = stringResource(R.string.settings_accounts),
                         trailing = {
                             IconButton(onClick = { editAccount = AccountEntity(name = "", sortOrder = accounts.size) }) {
-                                Icon(Icons.Default.Add, "Konto hinzufügen")
+                                Icon(Icons.Default.Add, stringResource(R.string.settings_account_add))
                             }
                         },
                     ) {
@@ -258,33 +259,29 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(a.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(localized(a.name), style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        Money.format(accountBalances[a.id] ?: 0) + if (a.archived) " · archiviert" else "",
+                                        Money.format(accountBalances[a.id] ?: 0, a.currency).let { if (a.archived) stringResource(R.string.settings_account_balance_archived, it) else it },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { editAccount = a }) { Icon(Icons.Default.Edit, "Umbenennen") }
+                                IconButton(onClick = { editAccount = a }) { Icon(Icons.Default.Edit, stringResource(R.string.settings_rename)) }
                                 if (a.id != DefaultData.MAIN_ACCOUNT) {
-                                    IconButton(onClick = { deleteAccount = a }) { Icon(Icons.Default.Delete, "Entfernen") }
+                                    IconButton(onClick = { deleteAccount = a }) { Icon(Icons.Default.Delete, stringResource(R.string.settings_remove)) }
                                 }
                             }
                         }
-                        Hint(
-                            "Mit mehreren Konten (z. B. Tagesgeld oder ein Urlaubskonto) bekommst du in Buchungen und " +
-                                "Daueraufträgen eine Kontoauswahl und kannst Geld zwischen den Konten umbuchen. " +
-                                "Mit nur einem Konto bleibt alles wie gewohnt.",
-                        )
+                        Hint(stringResource(R.string.settings_accounts_hint))
                     }
                 }
 
                 SettingsSection.TYPES -> {
                     SectionCard(
-                        title = "Ausgabentypen",
+                        title = stringResource(R.string.settings_expense_types),
                         trailing = {
                             IconButton(onClick = { editType = ExpenseTypeEntity(name = "", countsTowardBudget = false, sortOrder = types.size) }) {
-                                Icon(Icons.Default.Add, "Ausgabentyp hinzufügen")
+                                Icon(Icons.Default.Add, stringResource(R.string.settings_type_add))
                             }
                         },
                     ) {
@@ -292,20 +289,20 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(t.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(localized(t.name), style = MaterialTheme.typography.bodyLarge)
                                     Text(
                                         when {
-                                            t.countsAsSaving -> "zählt als Sparen"
-                                            t.countsTowardBudget -> "zählt zum Budget"
-                                            else -> "zählt nicht zum Budget"
+                                            t.countsAsSaving -> stringResource(R.string.settings_type_counts_saving)
+                                            t.countsTowardBudget -> stringResource(R.string.settings_type_counts_budget)
+                                            else -> stringResource(R.string.settings_type_counts_not)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { editType = t }) { Icon(Icons.Default.Edit, "Umbenennen") }
+                                IconButton(onClick = { editType = t }) { Icon(Icons.Default.Edit, stringResource(R.string.settings_rename)) }
                                 if (!t.builtin) {
-                                    IconButton(onClick = { deleteType = t }) { Icon(Icons.Default.Delete, "Löschen") }
+                                    IconButton(onClick = { deleteType = t }) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete)) }
                                 }
                             }
                             // A type is either budget, saving, or a plain expense.
@@ -313,22 +310,22 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                                 FilterChip(
                                     selected = t.countsTowardBudget,
                                     onClick = { scope.launch { repo.saveExpenseType(t.copy(countsTowardBudget = !t.countsTowardBudget, countsAsSaving = false)) } },
-                                    label = { Text("Budget") },
+                                    label = { Text(stringResource(R.string.settings_chip_budget)) },
                                 )
                                 FilterChip(
                                     selected = t.countsAsSaving,
                                     onClick = { scope.launch { repo.saveExpenseType(t.copy(countsAsSaving = !t.countsAsSaving, countsTowardBudget = false)) } },
-                                    label = { Text("Sparen") },
+                                    label = { Text(stringResource(R.string.settings_chip_saving)) },
                                 )
                             }
                         }
                     }
                     SectionCard(
-                        title = "Kategorien",
+                        title = stringResource(R.string.settings_categories),
                         trailing = {
                             IconButton(onClick = {
                                 editCategory = CategoryEntity(name = "", color = Palette[categories.size % Palette.size], sortOrder = categories.size)
-                            }) { Icon(Icons.Default.Add, "Kategorie hinzufügen") }
+                            }) { Icon(Icons.Default.Add, stringResource(R.string.settings_category_add)) }
                         },
                     ) {
                         categories.forEachIndexed { i, c ->
@@ -342,29 +339,31 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                             ) {
                                 ColorDot(Color(c.color.toInt()), size = 14)
                                 HSpace(12)
-                                Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { deleteCategory = c }) { Icon(Icons.Default.Delete, "Löschen") }
+                                Text(localized(c.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { deleteCategory = c }) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete)) }
                             }
                         }
                     }
-                    Hint("Die Reihenfolge änderst du unter Einstellungen → Übersicht anpassen.")
+                    Hint(stringResource(R.string.settings_order_hint))
                 }
 
                 SettingsSection.APPEARANCE -> settings?.let { s ->
                     AppearanceSettings(s) { new -> scope.launch { repo.settingsStore.setAppearance(new) } }
                 }
 
-                SettingsSection.BACKUP -> SectionCard(title = "Datensicherung") {
-                    Hint("Alle Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig, z. B. in deine Nextcloud.")
+                SettingsSection.REGION -> settings?.let { s -> RegionSettings(s) { message(it) } }
+
+                SettingsSection.BACKUP -> SectionCard(title = stringResource(R.string.settings_section_backup)) {
+                    Hint(stringResource(R.string.settings_backup_hint))
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { exportJson.launch("EzPlanner-Backup-${LocalDate.now()}.json") }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Backup exportieren")
+                            Text(stringResource(R.string.settings_backup_export))
                         }
                         OutlinedButton(onClick = { importJson.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Backup importieren")
+                            Text(stringResource(R.string.settings_backup_import))
                         }
                         OutlinedButton(onClick = { exportCsv.launch("EzPlanner-Buchungen-${LocalDate.now()}.csv") }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Buchungen als CSV exportieren")
+                            Text(stringResource(R.string.settings_csv_export))
                         }
                     }
                 }
@@ -373,7 +372,7 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                     val updater = LocalUpdater.current
                     val updateState by updater.state.collectAsStateWithLifecycle()
                     var showChangelog by remember { mutableStateOf(false) }
-                    SectionCard(title = "App-Version") {
+                    SectionCard(title = stringResource(R.string.settings_app_version)) {
                         Text("EzPlanner ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
                         if (updater.enabled) Hint(updateStatusText(updateState))
                         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,14 +384,14 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                                         is UpdateState.Downloading, is UpdateState.Installing, UpdateState.Checking -> Unit
                                         else -> updater.check()
                                     }
-                                }) { Text(if (updateState is UpdateState.Available) "Aktualisieren" else "Nach Updates suchen") }
+                                }) { Text(stringResource(if (updateState is UpdateState.Available) R.string.settings_update_now else R.string.settings_update_check)) }
                             }
-                            OutlinedButton(onClick = { showChangelog = true }) { Text("Änderungen") }
+                            OutlinedButton(onClick = { showChangelog = true }) { Text(stringResource(R.string.settings_changes)) }
                         }
                     }
                     if (showChangelog) {
                         val entries = remember { Changelog.load(context) }
-                        ChangelogDialog("Änderungen", entries, onDismiss = { showChangelog = false })
+                        ChangelogDialog(stringResource(R.string.settings_changes), entries, onDismiss = { showChangelog = false })
                     }
                 }
             }
@@ -402,8 +401,8 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
 
     editType?.let { t ->
         NameDialog(
-            title = if (t.id == 0L) "Neuer Ausgabentyp" else "Ausgabentyp bearbeiten",
-            initial = t.name,
+            title = stringResource(if (t.id == 0L) R.string.settings_type_new else R.string.settings_type_edit),
+            initial = localized(t.name),
             onDismiss = { editType = null },
             extra = null,
         ) { name -> scope.launch { repo.saveExpenseType(t.copy(name = name)) } }
@@ -411,51 +410,65 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
     editCategory?.let { c ->
         var color by remember(c) { mutableStateOf(c.color) }
         NameDialog(
-            title = if (c.id == 0L) "Neue Kategorie" else "Kategorie bearbeiten",
-            initial = c.name,
+            title = stringResource(if (c.id == 0L) R.string.settings_category_new else R.string.settings_category_edit),
+            initial = localized(c.name),
             onDismiss = { editCategory = null },
             extra = { ColorPicker(color) { color = it } },
         ) { name -> scope.launch { repo.saveCategory(c.copy(name = name, color = color)) } }
     }
     editAccount?.let { a ->
+        val base = settings?.baseCurrency ?: "EUR"
+        var currency by remember(a) { mutableStateOf(if (a.id == 0L) base else a.currency) }
+        var used by remember(a) { mutableStateOf(a.id != 0L) }
+        LaunchedEffect(a) { if (a.id != 0L) used = repo.isAccountUsed(a.id) }
         NameDialog(
-            title = if (a.id == 0L) "Neues Konto" else "Konto umbenennen",
-            initial = a.name,
+            title = stringResource(if (a.id == 0L) R.string.settings_account_new else R.string.settings_account_rename),
+            initial = localized(a.name),
             onDismiss = { editAccount = null },
-            extra = null,
-        ) { name -> scope.launch { repo.saveAccount(a.copy(name = name)) } }
+            extra = {
+                CurrencyField(
+                    currency,
+                    enabled = !used,
+                    label = stringResource(R.string.region_account_currency),
+                    supportingText = if (used) stringResource(R.string.region_account_currency_locked) else null,
+                ) { currency = it }
+            },
+        ) { name -> scope.launch { repo.saveAccount(a.copy(name = name, currency = currency)) } }
     }
     deleteType?.let { t ->
         ConfirmDialog(
-            title = "Ausgabentyp löschen?",
-            text = "Buchungen und Daueraufträge mit „${t.name}“ werden zu „${types.firstOrNull { it.id == DefaultData.TYPE_SPECIAL }?.name ?: "Sonderausgaben"}“ verschoben.",
-            confirmLabel = "Löschen",
+            title = stringResource(R.string.settings_type_delete_title),
+            text = stringResource(
+                R.string.settings_type_delete_text,
+                localized(t.name),
+                localized(types.firstOrNull { it.id == DefaultData.TYPE_SPECIAL }?.name ?: stringResource(R.string.builtin_type_special)),
+            ),
+            confirmLabel = stringResource(R.string.common_delete),
             onConfirm = { scope.launch { repo.deleteExpenseType(t) } },
             onDismiss = { deleteType = null },
         )
     }
     deleteCategory?.let { c ->
         ConfirmDialog(
-            title = "Kategorie löschen?",
-            text = "Buchungen mit „${c.name}“ behalten ihren Betrag, haben danach aber keine Kategorie mehr.",
-            confirmLabel = "Löschen",
+            title = stringResource(R.string.settings_category_delete_title),
+            text = stringResource(R.string.settings_category_delete_text, localized(c.name)),
+            confirmLabel = stringResource(R.string.common_delete),
             onConfirm = { scope.launch { repo.deleteCategory(c) } },
             onDismiss = { deleteCategory = null },
         )
     }
     deleteAccount?.let { a ->
         ConfirmDialog(
-            title = "„${a.name}“ entfernen?",
-            text = "Ein Konto ohne Buchungen wird gelöscht. Hat es schon Buchungen oder Daueraufträge, wird es " +
-                "archiviert: Es taucht nicht mehr in der Auswahl auf, die Buchungen bleiben erhalten.",
-            confirmLabel = "Entfernen",
+            title = stringResource(R.string.settings_account_remove_title, localized(a.name)),
+            text = stringResource(R.string.settings_account_remove_text),
+            confirmLabel = stringResource(R.string.settings_remove),
             onConfirm = {
                 scope.launch {
                     if (repo.deleteAccount(a)) {
-                        message("Konto gelöscht")
+                        message(context.getString(R.string.settings_account_deleted))
                     } else {
                         repo.saveAccount(a.copy(archived = true))
-                        message("Konto archiviert – es hat noch Buchungen")
+                        message(context.getString(R.string.settings_account_archived))
                     }
                 }
             },
@@ -464,19 +477,23 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
     }
     pendingImport?.let { snap ->
         ConfirmDialog(
-            title = "Backup importieren?",
-            text = "Alle aktuellen Daten werden ersetzt durch das Backup mit ${snap.transactions.size} Buchungen, " +
-                "${snap.pots.size} Töpfen und ${snap.standingOrders.size} Daueraufträgen. Das kann nicht rückgängig gemacht werden.",
-            confirmLabel = "Ersetzen",
+            title = stringResource(R.string.settings_import_title),
+            text = stringResource(
+                R.string.settings_import_text,
+                pluralStringResource(R.plurals.settings_import_bookings, snap.transactions.size, snap.transactions.size),
+                pluralStringResource(R.plurals.settings_import_pots, snap.pots.size, snap.pots.size),
+                pluralStringResource(R.plurals.settings_import_standing_orders, snap.standingOrders.size, snap.standingOrders.size),
+            ),
+            confirmLabel = stringResource(R.string.settings_import_replace),
             onConfirm = {
                 scope.launch {
                     runCatching { repo.restore(snap) }
                         .onSuccess {
                             budgetInput = Money.toInput(snap.settings.monthlyBudgetCents)
                             repo.runDueStandingOrders()
-                            message("Backup importiert")
+                            message(context.getString(R.string.settings_backup_imported))
                         }
-                        .onFailure { message("Import fehlgeschlagen: ${it.message}") }
+                        .onFailure { message(context.getString(R.string.settings_import_failed, "${it.message}")) }
                 }
             },
             onDismiss = { pendingImport = null },
@@ -520,8 +537,8 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, 
 /** Light/dark, Material You or own colors. Every change applies immediately. */
 @Composable
 private fun AppearanceSettings(s: Settings, onChange: (Settings) -> Unit) {
-    SectionCard(title = "Modus") {
-        val modes = listOf("System", "Hell", "Dunkel")
+    SectionCard(title = stringResource(R.string.settings_mode)) {
+        val modes = listOf(R.string.settings_mode_system, R.string.settings_mode_light, R.string.settings_mode_dark).map { stringResource(it) }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             modes.forEachIndexed { i, label ->
                 SegmentedButton(
@@ -532,39 +549,39 @@ private fun AppearanceSettings(s: Settings, onChange: (Settings) -> Unit) {
             }
         }
     }
-    SectionCard(title = "Farben") {
+    SectionCard(title = stringResource(R.string.settings_colors)) {
         SwitchRow("Material You", s.dynamicColor && dynamicColorAvailable, enabled = dynamicColorAvailable) {
             onChange(s.copy(dynamicColor = it))
         }
         Hint(
             if (dynamicColorAvailable) {
-                "Übernimmt die Farben deines Hintergrundbilds. Ausgeschaltet gelten die eigenen Farben unten."
+                stringResource(R.string.settings_material_you_hint)
             } else {
-                "Material You gibt es erst ab Android 12."
+                stringResource(R.string.settings_material_you_unavailable)
             },
         )
     }
     if (s.dynamicColor && dynamicColorAvailable) return
 
-    SectionCard(title = "Hintergrund dunkel") {
+    SectionCard(title = stringResource(R.string.settings_background_dark)) {
         PresetRow(DarkBackgrounds, s.darkBackground) { onChange(s.copy(darkBackground = it)) }
     }
-    SectionCard(title = "Hintergrund hell") {
+    SectionCard(title = stringResource(R.string.settings_background_light)) {
         PresetRow(LightBackgrounds, s.lightBackground) { onChange(s.copy(lightBackground = it)) }
     }
-    SectionCard(title = "Akzentfarbe") {
-        Hint("Für Knöpfe, Auswahl und Hervorhebungen.")
+    SectionCard(title = stringResource(R.string.settings_accent)) {
+        Hint(stringResource(R.string.settings_accent_hint))
         Swatches(AccentColors, s.themeAccent, Modifier.padding(top = 8.dp)) { onChange(s.copy(themeAccent = it)) }
     }
-    SectionCard(title = "Schriftfarbe") {
+    SectionCard(title = stringResource(R.string.settings_text_color)) {
         val bg = MaterialTheme.colorScheme.background
         Swatches(TextColors, s.themeText, Modifier.padding(bottom = 8.dp)) { onChange(s.copy(themeText = it)) }
         val chosen = s.themeText.takeIf { it != 0L }?.let { Color(it.toInt()) }
         Hint(
             when {
-                chosen == null -> "Automatisch: passend zum Hintergrund."
-                contrast(chosen, bg) < 4.5f -> "Auf diesem Hintergrund schlecht lesbar – es wird automatisch die passende Schrift verwendet."
-                else -> "Eigene Schriftfarbe aktiv."
+                chosen == null -> stringResource(R.string.settings_text_color_auto)
+                contrast(chosen, bg) < 4.5f -> stringResource(R.string.settings_text_color_unreadable)
+                else -> stringResource(R.string.settings_text_color_custom)
             },
         )
     }
@@ -589,7 +606,7 @@ private fun PresetRow(presets: List<BackgroundPreset>, selected: Int, onSelect: 
                 ) {
                     Box(Modifier.size(width = 30.dp, height = 18.dp).background(p.surfaceHigh, RoundedCornerShape(5.dp)))
                 }
-                Text(p.name, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(p.nameRes), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -615,7 +632,7 @@ private fun Swatches(colors: List<Long>, selected: Long, modifier: Modifier = Mo
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    c == 0L -> Text("A", style = MaterialTheme.typography.labelLarge)
+                    c == 0L -> Text(stringResource(R.string.settings_swatch_auto), style = MaterialTheme.typography.labelLarge)
                     c == selected -> Icon(Icons.Default.Check, null, tint = if (color.luminance() > 0.5f) Color.Black else Color.White)
                 }
             }
@@ -640,7 +657,7 @@ private fun NameDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.settings_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
@@ -648,9 +665,9 @@ private fun NameDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()); onDismiss() }) { Text("Speichern") }
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()); onDismiss() }) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -674,10 +691,16 @@ private fun ColorPicker(selected: Long, onSelect: (Long) -> Unit) {
 
 private suspend fun writeText(context: android.content.Context, uri: Uri, text: String) = withContext(Dispatchers.IO) {
     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-        ?: error("Datei konnte nicht geöffnet werden")
+        ?: error(context.getString(R.string.settings_file_open_failed))
 }
 
 private suspend fun readText(context: android.content.Context, uri: Uri): String = withContext(Dispatchers.IO) {
     context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        ?: error("Datei konnte nicht geöffnet werden")
+        ?: error(context.getString(R.string.settings_file_open_failed))
+}
+
+/** Why an import failed, in the app language. */
+private fun importError(context: android.content.Context, e: Throwable): String = when (e) {
+    is BackupException -> context.getString(e.reason, e.detail.orEmpty())
+    else -> e.message ?: context.getString(R.string.settings_import_failed_plain)
 }

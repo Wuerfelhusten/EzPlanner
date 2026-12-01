@@ -16,8 +16,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExpenseTypeEntity::class,
         CategoryEntity::class,
         AccountEntity::class,
+        ExchangeRateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -28,12 +29,13 @@ abstract class EzDatabase : RoomDatabase() {
     abstract fun expenseTypes(): ExpenseTypeDao
     abstract fun categories(): CategoryDao
     abstract fun accounts(): AccountDao
+    abstract fun exchangeRates(): ExchangeRateDao
 
     companion object {
         fun create(context: Context): EzDatabase =
             Room.databaseBuilder(context, EzDatabase::class.java, "ezplanner.db")
                 .addCallback(SeedCallback)
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
                 .build()
     }
 }
@@ -78,10 +80,22 @@ private object Migration3To4 : Migration(3, 4) {
     }
 }
 
+/** 2.7.0: a currency per account, exchange rates, transfers between currencies. */
+private object Migration4To5 : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'EUR'")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN toAmountCents INTEGER")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `exchange_rates` (`date` INTEGER NOT NULL, `currency` TEXT NOT NULL, " +
+                "`perEur` REAL NOT NULL, PRIMARY KEY(`date`, `currency`))",
+        )
+    }
+}
+
 /** Default data for a fresh install. Ids of the built-in expense types are fixed (see [DefaultData]). */
 private object SeedCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
-        db.execSQL("INSERT INTO accounts (id, name, sortOrder, archived) VALUES (1, '${DefaultData.MAIN_ACCOUNT_NAME}', 0, 0)")
+        db.execSQL("INSERT INTO accounts (id, name, sortOrder, archived, currency) VALUES (1, '${DefaultData.MAIN_ACCOUNT_NAME}', 0, 0, 'EUR')")
         DefaultData.expenseTypes.forEach {
             db.execSQL(
                 "INSERT INTO expense_types (id, name, countsTowardBudget, sortOrder, builtin, countsAsSaving) VALUES (?, ?, ?, ?, ?, ?)",

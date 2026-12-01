@@ -29,14 +29,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.Schedule
@@ -47,17 +51,23 @@ import com.moddingforge.ezplanner.ui.components.EmptyHint
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.formatDate
+import com.moddingforge.ezplanner.ui.i18n.displayTitle
+import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
 import com.moddingforge.ezplanner.ui.theme.Ez
 import java.time.LocalDate
 
-private enum class Sort(val label: String) { AMOUNT("Betrag"), NAME("Name"), DUE("Fälligkeit") }
+private enum class Sort(@StringRes val label: Int) { AMOUNT(R.string.common_amount), NAME(R.string.orders_sort_name), DUE(R.string.orders_due) }
 
 /** One block of the list: income, one per expense type, saving, stopped. */
 private data class Section(val key: String, val title: String, val orders: List<StandingOrderEntity>, val showPerMonth: Boolean = true)
 
 /** Monthly equivalent: a yearly 120 € order counts as 10 € per month. */
-private fun List<StandingOrderEntity>.perMonth(): Long = sumOf { it.amountCents / it.interval.months }
+/** Amount in the main currency at today's rate (sums over accounts in different currencies). */
+private fun StandingOrderEntity.baseAmount(): Long =
+    Fx.current.toBase(amountCents, Fx.current.currencyOf(accountId), java.time.LocalDate.now())
+
+private fun List<StandingOrderEntity>.perMonth(): Long = sumOf { it.baseAmount() / it.interval.months }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,14 +93,21 @@ fun OrdersScreen(nav: NavController) {
     val stopped = orders.filter { Schedule.nextDueDate(it) == null }
     val expenses = running.filter { it.kind == TxKind.EXPENSE }
     val typeIds = types.map { it.id }.toSet()
+    val incomeTitle = stringResource(R.string.kind_income)
+    val noTypeTitle = stringResource(R.string.orders_section_no_type)
+    val savingTitle = stringResource(R.string.orders_section_saving)
+    val transfersTitle = stringResource(R.string.orders_section_transfers)
+    val stoppedTitle = stringResource(R.string.orders_section_stopped)
+    val sortedTypes = types.sortedBy { it.countsAsSaving }
+    val typeTitles = sortedTypes.map { localized(it.name) }
     val sections = buildList {
-        add(Section("income", "Einkommen", running.filter { it.kind == TxKind.INCOME }))
+        add(Section("income", incomeTitle, running.filter { it.kind == TxKind.INCOME }))
         // Every expense type gets its own block: Fixkosten, Budget, Sonderausgaben, Investieren, own types.
-        types.sortedBy { it.countsAsSaving }.forEach { t -> add(Section("type-${t.id}", t.name, expenses.filter { it.expenseTypeId == t.id })) }
-        add(Section("type-none", "Ausgaben ohne Typ", expenses.filter { it.expenseTypeId !in typeIds }))
-        add(Section("saving", "Sparen & Töpfe", running.filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }))
-        add(Section("transfer", "Umbuchungen", running.filter { it.kind == TxKind.TRANSFER }))
-        add(Section("stopped", "Pausiert / beendet", stopped, showPerMonth = false))
+        sortedTypes.forEachIndexed { i, t -> add(Section("type-${t.id}", typeTitles[i], expenses.filter { it.expenseTypeId == t.id })) }
+        add(Section("type-none", noTypeTitle, expenses.filter { it.expenseTypeId !in typeIds }))
+        add(Section("saving", savingTitle, running.filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }))
+        add(Section("transfer", transfersTitle, running.filter { it.kind == TxKind.TRANSFER }))
+        add(Section("stopped", stoppedTitle, stopped, showPerMonth = false))
     }.filter { it.orders.isNotEmpty() }
 
     // One-time bookings with a future date (e.g. workshop next month) - planned, not yet in the balance.
@@ -107,12 +124,12 @@ fun OrdersScreen(nav: NavController) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text("Aufträge") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.orders_title)) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { nav.navigate(Routes.newOrder()) },
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Dauerauftrag") },
+                text = { Text(stringResource(R.string.orders_fab)) },
             )
         },
     ) { padding ->
@@ -122,32 +139,32 @@ fun OrdersScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (orders.isEmpty() && plannedOnce.isEmpty()) {
-                item { EmptyHint("Noch keine Daueraufträge. Lege z. B. Gehalt, Miete und Versicherungen an.") }
+                item { EmptyHint(stringResource(R.string.orders_empty)) }
             }
             if (orders.isNotEmpty()) {
                 item {
-                    SectionCard(title = "Daueraufträge pro Monat umgerechnet") {
-                        AmountRow("Einkommen", income, color = Ez.money.income)
-                        AmountRow("Ausgaben", -expenseTotal, signed = true, color = Ez.money.expense)
+                    SectionCard(title = stringResource(R.string.orders_per_month_title)) {
+                        AmountRow(stringResource(R.string.kind_income), income, color = Ez.money.income)
+                        AmountRow(stringResource(R.string.orders_expenses), -expenseTotal, signed = true, color = Ez.money.expense)
                         types.filter { !it.countsAsSaving }.forEach { t ->
                             val v = expenses.filter { it.expenseTypeId == t.id }.perMonth()
-                            if (v > 0) AmountRow("Davon ${t.name}", -v, signed = true, indent = true)
+                            if (v > 0) AmountRow(stringResource(R.string.orders_of_which, localized(t.name)), -v, signed = true, indent = true)
                         }
-                        AmountRow("Sparen", -saving, signed = true, color = Ez.money.transfer)
+                        AmountRow(stringResource(R.string.orders_saving), -saving, signed = true, color = Ez.money.transfer)
                         savingTypes.forEach { t ->
                             val v = expenses.filter { it.expenseTypeId == t.id }.perMonth()
-                            if (v > 0) AmountRow("Davon ${t.name}", -v, signed = true, indent = true)
+                            if (v > 0) AmountRow(stringResource(R.string.orders_of_which, localized(t.name)), -v, signed = true, indent = true)
                         }
-                        AmountRow("Bleibt", income - expenseTotal - saving, emphasized = true, signed = true)
+                        AmountRow(stringResource(R.string.orders_left_over), income - expenseTotal - saving, emphasized = true, signed = true)
                     }
                 }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         item {
-                            Text("Sortieren:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.orders_sort_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         items(Sort.entries) { s ->
-                            FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) })
+                            FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(stringResource(s.label)) })
                         }
                     }
                 }
@@ -159,7 +176,7 @@ fun OrdersScreen(nav: NavController) {
                         Text(section.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (section.showPerMonth) {
                             Text(
-                                "${Money.format(section.orders.perMonth())} / Monat",
+                                stringResource(R.string.orders_per_month, Money.format(section.orders.perMonth())),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -179,7 +196,7 @@ fun OrdersScreen(nav: NavController) {
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                Money.format(inInterval.sumOf { it.amountCents }),
+                                Money.format(inInterval.sumOf { it.baseAmount() }),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -190,13 +207,13 @@ fun OrdersScreen(nav: NavController) {
                             order,
                             isSaving = order.kind == TxKind.EXPENSE && order.expenseTypeId in savingTypeIds,
                             subtitleExtra = when (order.kind) {
-                                TxKind.EXPENSE -> categories.firstOrNull { it.id == order.categoryId }?.name
-                                TxKind.TO_POT, TxKind.FROM_POT -> pots.firstOrNull { it.id == order.potId }?.name
-                                TxKind.TRANSFER -> "${accountName(order.accountId)} → ${accountName(order.toAccountId)}"
+                                TxKind.EXPENSE -> categories.firstOrNull { it.id == order.categoryId }?.name?.let { localized(it) }
+                                TxKind.TO_POT, TxKind.FROM_POT -> pots.firstOrNull { it.id == order.potId }?.name?.let { localized(it) }
+                                TxKind.TRANSFER -> "${localized(accountName(order.accountId))} → ${localized(accountName(order.toAccountId))}"
                                 else -> null
                             }.let { extra ->
                                 // With several accounts: from which account it is paid.
-                                if (accounts.size > 1 && order.kind != TxKind.TRANSFER) listOfNotNull(extra, accountName(order.accountId)).joinToString(" · ") else extra
+                                if (accounts.size > 1 && order.kind != TxKind.TRANSFER) listOfNotNull(extra, localized(accountName(order.accountId))).joinToString(" · ") else extra
                             },
                             onClick = { nav.navigate(Routes.editOrder(order.id)) },
                         )
@@ -206,10 +223,10 @@ fun OrdersScreen(nav: NavController) {
 
             item(key = "planned-header") {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.Bottom) {
-                    Text("Geplante Einzelbuchungen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.orders_planned_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (plannedOnce.isNotEmpty()) {
                         Text(
-                            Money.formatSigned(plannedOnce.sumOf { Ledger.accountDelta(it) }),
+                            Money.formatSigned(plannedOnce.sumOf { Ledger.baseDelta(it) }),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -219,7 +236,7 @@ fun OrdersScreen(nav: NavController) {
             if (plannedOnce.isEmpty()) {
                 item(key = "planned-empty") {
                     Text(
-                        "Einmalige Buchungen mit einem Datum in der Zukunft erscheinen hier, z. B. eine Sonderausgabe für die Werkstatt im nächsten Monat.",
+                        stringResource(R.string.orders_planned_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -231,9 +248,9 @@ fun OrdersScreen(nav: NavController) {
                     tx,
                     isSaving = tx.kind == TxKind.EXPENSE && tx.expenseTypeId in savingTypeIds,
                     subtitle = listOfNotNull(
-                        types.firstOrNull { it.id == tx.expenseTypeId }?.name,
-                        categories.firstOrNull { it.id == tx.categoryId }?.name,
-                        pots.firstOrNull { it.id == tx.potId }?.name,
+                        types.firstOrNull { it.id == tx.expenseTypeId }?.name?.let { localized(it) },
+                        categories.firstOrNull { it.id == tx.categoryId }?.name?.let { localized(it) },
+                        pots.firstOrNull { it.id == tx.potId }?.name?.let { localized(it) },
                     ).joinToString(" · "),
                     onClick = { nav.navigate(Routes.editTransaction(tx.id)) },
                 )
@@ -242,7 +259,7 @@ fun OrdersScreen(nav: NavController) {
                 OutlinedButton(onClick = { nav.navigate(Routes.newTransaction(TxKind.EXPENSE)) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Event, null)
                     HSpace(8)
-                    Text("Einmalige Buchung planen")
+                    Text(stringResource(R.string.orders_planned_add))
                 }
             }
         }
@@ -252,6 +269,7 @@ fun OrdersScreen(nav: NavController) {
 @Composable
 private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExtra: String?, onClick: () -> Unit) {
     val positive = order.kind == TxKind.INCOME || order.kind == TxKind.FROM_POT
+    val cur = Fx.current.currencyOf(order.accountId)
     val next = Schedule.nextDueDate(order)
     val color: Color = when {
         next == null -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,9 +282,9 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
             Column(Modifier.weight(1f)) {
                 Text(order.title, style = MaterialTheme.typography.titleMedium)
                 val status = when {
-                    !order.active -> "pausiert"
-                    next == null -> "beendet"
-                    else -> "nächste: ${next.formatDate()}"
+                    !order.active -> stringResource(R.string.orders_status_paused)
+                    next == null -> stringResource(R.string.orders_status_ended)
+                    else -> stringResource(R.string.orders_status_next, next.formatDate())
                 }
                 Text(
                     listOfNotNull(subtitleExtra, status).joinToString(" · "),
@@ -276,13 +294,13 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    if (order.kind == TxKind.TRANSFER) Money.format(order.amountCents) else Money.formatSigned(if (positive) order.amountCents else -order.amountCents),
+                    if (order.kind == TxKind.TRANSFER) Money.format(order.amountCents, cur) else Money.formatSigned(if (positive) order.amountCents else -order.amountCents, cur),
                     style = MaterialTheme.typography.titleMedium,
                     color = color,
                 )
                 if (order.interval != Interval.MONTHLY && next != null) {
                     Text(
-                        "≈ ${Money.format(order.amountCents / order.interval.months)} / Monat",
+                        stringResource(R.string.orders_approx_per_month, Money.format(order.amountCents / order.interval.months, cur)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -303,14 +321,15 @@ private fun PlannedItem(tx: TransactionEntity, isSaving: Boolean, subtitle: Stri
     SectionCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tx.title, style = MaterialTheme.typography.titleMedium)
+                Text(tx.displayTitle(), style = MaterialTheme.typography.titleMedium)
                 Text(
                     listOf(tx.date.formatDate(), subtitle).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(Money.formatSigned(if (tx.kind == TxKind.POT_ADJUSTMENT) tx.amountCents else delta), style = MaterialTheme.typography.titleMedium, color = color)
+            val cur = if (tx.kind == TxKind.POT_ADJUSTMENT) Fx.current.base else Fx.current.currencyOf(tx.accountId)
+            Text(Money.formatSigned(if (tx.kind == TxKind.POT_ADJUSTMENT) tx.amountCents else delta, cur), style = MaterialTheme.typography.titleMedium, color = color)
         }
     }
 }

@@ -19,8 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.domain.Money
 
 data class Slice(val label: String, val cents: Long, val color: Color)
@@ -48,7 +50,7 @@ fun DonutChart(slices: List<Slice>, modifier: Modifier = Modifier) {
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Ausgaben", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.analytics_expenses), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(Money.format(slices.sumOf { it.cents }), style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -129,11 +131,11 @@ fun IncomeExpenseBars(
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             ColorDot(incomeColor)
             HSpace(6)
-            Text("Einkommen", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.analytics_income), style = MaterialTheme.typography.bodySmall)
             HSpace(16)
             ColorDot(expenseColor)
             HSpace(6)
-            Text("Ausgaben", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.analytics_expenses), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

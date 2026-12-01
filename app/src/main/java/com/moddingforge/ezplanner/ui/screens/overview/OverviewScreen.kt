@@ -35,9 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.OverviewBlock
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.db.AccountEntity
@@ -58,6 +60,7 @@ import com.moddingforge.ezplanner.ui.components.AmountRow
 import com.moddingforge.ezplanner.ui.components.BudgetBar
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.SectionCard
+import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.monthName
 import com.moddingforge.ezplanner.ui.screens.booking.SetBalanceDialog
 import com.moddingforge.ezplanner.ui.subtitle
@@ -105,13 +108,13 @@ fun OverviewScreen(nav: NavController) {
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
-                title = { Text("Übersicht") },
+                title = { Text(stringResource(R.string.overview_title)) },
                 actions = {
                     IconButton(onClick = { nav.navigate(Routes.ARRANGE) }) {
-                        Icon(Icons.Default.ViewAgenda, "Übersicht anpassen")
+                        Icon(Icons.Default.ViewAgenda, stringResource(R.string.overview_customize))
                     }
                     IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) {
-                        Icon(Icons.Default.Settings, "Einstellungen")
+                        Icon(Icons.Default.Settings, stringResource(R.string.overview_settings))
                     }
                 },
             )
@@ -120,7 +123,7 @@ fun OverviewScreen(nav: NavController) {
             ExtendedFloatingActionButton(
                 onClick = { nav.navigate(Routes.newTransaction(TxKind.EXPENSE)) },
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Ausgabe") },
+                text = { Text(stringResource(R.string.overview_fab_expense)) },
             )
         },
     ) { padding ->
@@ -142,18 +145,18 @@ fun OverviewScreen(nav: NavController) {
                         )
                         OverviewBlock.BUDGET -> BudgetCard(month, budget, onSetBudget = { nav.navigate(Routes.SETTINGS) })
                         OverviewBlock.SAVINGS -> PotSection(
-                            title = "Spartöpfe",
+                            title = stringResource(R.string.overview_savings_title),
                             pots = savings,
                             balances = potBalances,
-                            addLabel = "Spartopf hinzufügen",
+                            addLabel = stringResource(R.string.overview_savings_add),
                             onAdd = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
                             onOpen = { nav.navigate(Routes.pot(it.id)) },
                         )
                         OverviewBlock.DEBTS -> PotSection(
-                            title = "Schuldentöpfe",
+                            title = stringResource(R.string.overview_debts_title),
                             pots = debts,
                             balances = potBalances,
-                            addLabel = "Schuldentopf hinzufügen",
+                            addLabel = stringResource(R.string.overview_debts_add),
                             onAdd = { nav.navigate(Routes.newPot(PotKind.DEBT)) },
                             onOpen = { nav.navigate(Routes.pot(it.id)) },
                         )
@@ -165,7 +168,7 @@ fun OverviewScreen(nav: NavController) {
                 item {
                     TextButton(onClick = { showArchived = !showArchived }) {
                         Icon(if (showArchived) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-                        Text("Archivierte Töpfe (${archived.size})")
+                        Text(stringResource(R.string.overview_archived_pots, archived.size))
                     }
                 }
                 if (showArchived) {
@@ -194,7 +197,7 @@ private fun AccountsCard(
 ) {
     val single = accounts.size <= 1
     SectionCard(
-        title = if (single) "Kontostand" else "Konten",
+        title = if (single) stringResource(R.string.overview_balance) else stringResource(R.string.overview_accounts),
         onClick = if (single) ({ onOpen(accounts.firstOrNull()?.id ?: DefaultData.MAIN_ACCOUNT) }) else null,
     ) {
         if (!single) {
@@ -207,12 +210,12 @@ private fun AccountsCard(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(a.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(Money.format(b), style = MaterialTheme.typography.titleMedium, color = if (b < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface)
+                    Text(localized(a.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(Money.format(b, a.currency), style = MaterialTheme.typography.titleMedium, color = if (b < 0) Ez.money.expense else MaterialTheme.colorScheme.onSurface)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            Text("Gesamt", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.overview_total), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             Money.format(total),
@@ -222,7 +225,7 @@ private fun AccountsCard(
         if (projected != total) {
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Ende ${month.monthName()} voraussichtlich",
+                    stringResource(R.string.overview_projected, month.monthName()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -234,13 +237,13 @@ private fun AccountsCard(
                 )
             }
             Text(
-                "inkl. geplanter Buchungen und Daueraufträge bis zum Monatsende",
+                stringResource(R.string.overview_projected_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
-            if (single) "Tippen, um den Kontostand zu korrigieren" else "Konto antippen, um seinen Stand zu korrigieren",
+            if (single) stringResource(R.string.overview_tap_correct_single) else stringResource(R.string.overview_tap_correct_multi),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
@@ -250,14 +253,14 @@ private fun AccountsCard(
 
 @Composable
 fun BudgetCard(month: YearMonth, budget: BudgetState, onSetBudget: () -> Unit) {
-    SectionCard(title = "Monatsbudget ${month.monthName()}") {
+    SectionCard(title = stringResource(R.string.overview_budget_title, month.monthName())) {
         if (budget.budget <= 0) {
             Text(
-                "Noch kein Monatsbudget festgelegt. Ausgaben vom Typ „Budget“ werden davon abgezogen.",
+                stringResource(R.string.overview_budget_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onSetBudget) { Text("Budget festlegen") }
+            TextButton(onClick = onSetBudget) { Text(stringResource(R.string.overview_budget_set)) }
             return@SectionCard
         }
         val color = when {
@@ -271,17 +274,17 @@ fun BudgetCard(month: YearMonth, budget: BudgetState, onSetBudget: () -> Unit) {
             color = color,
         )
         Text(
-            if (budget.isOver) "über dem Budget – wird als Schuld vorgemerkt" else "noch verfügbar",
+            if (budget.isOver) stringResource(R.string.overview_budget_over) else stringResource(R.string.overview_budget_available),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         BudgetBar(budget.ratio, color)
-        AmountRow("Verbraucht", budget.used, indent = true)
-        if (budget.carried > 0) AmountRow("Offen aus Vormonaten", budget.carried, indent = true, color = Ez.money.expense)
-        AmountRow("Budget", budget.budget, indent = true)
+        AmountRow(stringResource(R.string.overview_budget_used), budget.used, indent = true)
+        if (budget.carried > 0) AmountRow(stringResource(R.string.overview_budget_carried), budget.carried, indent = true, color = Ez.money.expense)
+        AmountRow(stringResource(R.string.overview_budget_amount), budget.budget, indent = true)
         if (budget.isWarning) {
             Text(
-                "Achtung: ${(budget.ratio * 100).toInt()} % des Budgets sind verbraucht.",
+                stringResource(R.string.overview_budget_warning, (budget.ratio * 100).toInt()),
                 style = MaterialTheme.typography.bodySmall,
                 color = Ez.money.warning,
                 modifier = Modifier.padding(top = 4.dp),
@@ -339,9 +342,9 @@ fun PotRow(pot: PotEntity, balance: Long) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(pot.name, style = MaterialTheme.typography.bodyLarge)
+            Text(localized(pot.name), style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (pot.kind == PotKind.DEBT && balance == 0L) "${pot.subtitle()} · beglichen" else pot.subtitle(),
+                if (pot.kind == PotKind.DEBT && balance == 0L) stringResource(R.string.pots_settled, pot.subtitle()) else pot.subtitle(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -355,10 +358,10 @@ fun PotRow(pot: PotEntity, balance: Long) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (reached) {
                 Icon(Icons.Default.CheckCircle, null, tint = Ez.money.income, modifier = Modifier.padding(end = 4.dp))
-                Text("Ziel erreicht · ", style = MaterialTheme.typography.bodySmall, color = Ez.money.income)
+                Text(stringResource(R.string.pots_goal_reached), style = MaterialTheme.typography.bodySmall, color = Ez.money.income)
             }
             Text(
-                "${(balance * 100 / target).coerceAtLeast(0)} % von ${Money.format(target)}",
+                stringResource(R.string.pots_goal_progress, (balance * 100 / target).coerceAtLeast(0), Money.format(target)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

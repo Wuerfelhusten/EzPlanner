@@ -27,24 +27,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
-import com.moddingforge.ezplanner.ui.actionLabel
+import com.moddingforge.ezplanner.ui.actionLabelRes
 import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.DateField
 import com.moddingforge.ezplanner.ui.components.MoneyField
 import com.moddingforge.ezplanner.ui.formatDate
+import com.moddingforge.ezplanner.ui.i18n.Builtins
+import com.moddingforge.ezplanner.ui.i18n.displayTitle
+import com.moddingforge.ezplanner.ui.i18n.localized
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -54,6 +61,8 @@ class TxForm : ViewModel() {
     var existing by mutableStateOf<TransactionEntity?>(null)
     var title by mutableStateOf("")
     var amount by mutableStateOf("")
+    /** Transfer between currencies: amount credited to the target account; blank = at the day's rate. */
+    var received by mutableStateOf("")
     var date by mutableStateOf(LocalDate.now())
     var note by mutableStateOf("")
     var cls by mutableStateOf(Classification())
@@ -65,6 +74,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val repo = LocalRepository.current
     val form: TxForm = viewModel(key = "tx-$id-$initialKind-$initialPotId")
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
     val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
@@ -83,7 +93,11 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             }
             form.existing = tx
             form.title = tx.title
-            form.amount = Money.toInput(tx.amountCents)
+            form.amount = Money.toInput(
+                tx.amountCents,
+                if (tx.kind == TxKind.POT_ADJUSTMENT) Fx.current.base else Fx.current.currencyOf(tx.accountId),
+            )
+            form.received = tx.toAmountCents?.let { Money.toInput(it, Fx.current.currencyOf(tx.toAccountId)) }.orEmpty()
             form.date = tx.date
             form.note = tx.note
             form.cls = Classification.of(
@@ -106,17 +120,27 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId) }
     val selectedPot = pots.firstOrNull { it.id == form.cls.potId }
     val accounts = allAccounts.filter { !it.archived || it.id == form.cls.accountId || it.id == form.cls.toAccountId }
-    fun accountName(id: Long?) = allAccounts.firstOrNull { it.id == id }?.name.orEmpty()
+    fun accountName(id: Long?) = allAccounts.firstOrNull { it.id == id }?.name?.let { Builtins.localize(context, it) }.orEmpty()
+    val fx = Fx.current
+    // Amounts are entered in the currency of the account; pot corrections in the main currency.
+    val currency = when {
+        kind == TxKind.POT_ADJUSTMENT -> fx.base
+        isAdjustment -> fx.currencyOf(existing?.accountId)
+        else -> fx.currencyOf(form.cls.accountId)
+    }
+    val toCurrency = if (kind == TxKind.TRANSFER && form.cls.toAccountId != null) fx.currencyOf(form.cls.toAccountId) else currency
 
     val screenTitle = when {
-        isAdjustment -> "Kontostand-Anpassung"
-        existing != null -> "Buchung bearbeiten"
-        else -> "Neue Buchung"
+        isAdjustment -> stringResource(R.string.kind_adjustment)
+        existing != null -> stringResource(R.string.booking_edit_title)
+        else -> stringResource(R.string.booking_new_title)
     }
 
     fun save() {
-        val cents = Money.parse(form.amount)
-        val amountOk = cents != null && cents != 0L && (signedAllowed || cents > 0)
+        val cents = Money.parse(form.amount, currency)
+        val received = if (toCurrency != currency && form.received.isNotBlank()) Money.parse(form.received, toCurrency) else null
+        val amountOk = cents != null && cents != 0L && (signedAllowed || cents > 0) &&
+            (toCurrency == currency || form.received.isBlank() || (received != null && received > 0))
         val clsOk = isAdjustment || form.cls.isComplete(pots)
         if (!amountOk || !clsOk) {
             form.showErrors = true
@@ -124,12 +148,17 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         }
         val cls = form.cls
         val defaultTitle = when (kind) {
-            TxKind.EXPENSE -> categories.firstOrNull { it.id == cls.categoryId }?.name
-                ?: types.firstOrNull { it.id == cls.expenseTypeId }?.name ?: "Ausgabe"
-            TxKind.INCOME -> "Einkommen"
-            TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
-            TxKind.TRANSFER -> "Umbuchung ${accountName(cls.accountId)} → ${accountName(cls.toAccountId)}"
-            else -> "${selectedPot?.name}: ${selectedPot.actionLabel(kind)}"
+            TxKind.EXPENSE -> (categories.firstOrNull { it.id == cls.categoryId }?.name
+                ?: types.firstOrNull { it.id == cls.expenseTypeId }?.name)?.let { Builtins.localize(context, it) }
+                ?: context.getString(R.string.kind_expense)
+            TxKind.INCOME -> context.getString(R.string.kind_income)
+            TxKind.ADJUSTMENT -> context.getString(R.string.builtin_title_adjustment)
+            TxKind.TRANSFER -> context.getString(R.string.booking_default_title_transfer, accountName(cls.accountId), accountName(cls.toAccountId))
+            else -> context.getString(
+                R.string.booking_default_title_pot,
+                selectedPot?.name?.let { Builtins.localize(context, it) }.orEmpty(),
+                context.getString(selectedPot.actionLabelRes(kind)),
+            )
         }
         val base = existing ?: TransactionEntity(date = form.date, amountCents = 0, kind = kind, title = "")
         val tx = base.copy(
@@ -144,6 +173,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             potId = if (cls.group == KindGroup.POT && !isAdjustment) cls.potId else null,
             accountId = if (isAdjustment) base.accountId else cls.accountId,
             toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
+            toAmountCents = if (kind == TxKind.TRANSFER) received else null,
         )
         scope.launch {
             repo.saveTransaction(tx)
@@ -155,7 +185,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         topBar = {
             BackTopBar(screenTitle, onBack = { nav.popBackStack() }) {
                 if (existing != null) {
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Löschen") }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete)) }
                 }
             }
         },
@@ -171,8 +201,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         ) {
             if (orderTitle != null) {
                 Text(
-                    "Aus Dauerauftrag „$orderTitle“ (fällig am ${existing?.dueDate?.formatDate()}). " +
-                        "Änderungen gelten nur für diese Buchung.",
+                    stringResource(R.string.booking_from_order, localized(orderTitle.orEmpty()), existing?.dueDate?.formatDate().orEmpty()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -193,23 +222,34 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             MoneyField(
                 value = form.amount,
                 onValueChange = { form.amount = it },
-                label = "Betrag",
+                label = stringResource(R.string.common_amount),
                 allowNegative = signedAllowed,
+                currency = currency,
                 showError = form.showErrors,
-                supportingText = if (signedAllowed) "Negativ für Abzug" else null,
+                supportingText = if (signedAllowed) stringResource(R.string.booking_negative_hint) else null,
             )
+            if (toCurrency != currency) {
+                val estimate = Money.parse(form.amount, currency)?.let { fx.convert(it, currency, toCurrency, form.date) }
+                MoneyField(
+                    value = form.received,
+                    onValueChange = { form.received = it },
+                    label = stringResource(R.string.booking_received, accountName(form.cls.toAccountId)),
+                    currency = toCurrency,
+                    supportingText = estimate?.let { stringResource(R.string.booking_received_hint, Money.format(it, toCurrency)) },
+                )
+            }
             OutlinedTextField(
                 value = form.title,
                 onValueChange = { form.title = it },
-                label = { Text("Titel (optional)") },
+                label = { Text(stringResource(R.string.common_title_optional)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-            DateField(form.date, { form.date = it }, "Datum")
+            DateField(form.date, { form.date = it }, stringResource(R.string.common_date))
             if (form.date.isAfter(LocalDate.now())) {
                 Text(
-                    "Geplant: zählt erst ab dem ${form.date.formatDate()} zum Kontostand.",
+                    stringResource(R.string.booking_planned_hint, form.date.formatDate()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -217,7 +257,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             OutlinedTextField(
                 value = form.note,
                 onValueChange = { form.note = it },
-                label = { Text("Notiz (optional)") },
+                label = { Text(stringResource(R.string.common_note_optional)) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -226,16 +266,15 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-            ) { Text(if (existing != null) "Speichern" else "Buchen") }
+            ) { Text(if (existing != null) stringResource(R.string.common_save) else stringResource(R.string.booking_submit)) }
         }
     }
 
     if (confirmDelete && existing != null) {
         ConfirmDialog(
-            title = "Buchung löschen?",
-            text = "„${existing.title}“ über ${Money.format(existing.amountCents)} wird gelöscht. " +
-                "Kontostand und Töpfe werden entsprechend angepasst.",
-            confirmLabel = "Löschen",
+            title = stringResource(R.string.booking_delete_title),
+            text = stringResource(R.string.booking_delete_text, existing.displayTitle(), Money.format(existing.amountCents, currency)),
+            confirmLabel = stringResource(R.string.common_delete),
             onConfirm = {
                 scope.launch {
                     repo.deleteTransaction(existing)

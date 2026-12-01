@@ -141,6 +141,18 @@ interface AccountDao {
 }
 
 @Dao
+interface ExchangeRateDao {
+    @Query("SELECT * FROM exchange_rates")
+    fun observeAll(): Flow<List<ExchangeRateEntity>>
+
+    @Query("SELECT MAX(date) FROM exchange_rates")
+    suspend fun latestDate(): LocalDate?
+
+    @Upsert
+    suspend fun upsertAll(list: List<ExchangeRateEntity>)
+}
+
+@Dao
 interface ExpenseTypeDao {
     @Query("SELECT * FROM expense_types ORDER BY sortOrder, id")
     fun observeAll(): Flow<List<ExpenseTypeEntity>>

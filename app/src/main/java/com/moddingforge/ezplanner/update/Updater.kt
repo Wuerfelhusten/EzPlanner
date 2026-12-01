@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import com.moddingforge.ezplanner.BuildConfig
 import com.moddingforge.ezplanner.EzPlannerApp
+import com.moddingforge.ezplanner.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -220,11 +221,11 @@ class Updater(private val app: Application, private val scope: CoroutineScope) {
                     }
                 }
             }
-            check(total <= 0 || done == total) { "Download unvollständig ($done von $total Bytes)" }
+            check(total <= 0 || done == total) { app.getString(R.string.update_incomplete, done, total) }
         } finally {
             conn.disconnect()
         }
-        check(part.renameTo(target)) { "Download konnte nicht gespeichert werden" }
+        check(part.renameTo(target)) { app.getString(R.string.update_save_failed) }
         Log.i(TAG, "downloaded ${target.length()} bytes -> $target")
         return target
     }
@@ -258,7 +259,7 @@ class Updater(private val app: Application, private val scope: CoroutineScope) {
         when (status) {
             PackageInstaller.STATUS_SUCCESS -> Unit // the app is replaced and restarted by the system
             PackageInstaller.STATUS_FAILURE_ABORTED -> reset() // user cancelled
-            else -> _state.value = UpdateState.Failed(release, message ?: "Installation fehlgeschlagen ($status)")
+            else -> _state.value = UpdateState.Failed(release, message ?: app.getString(R.string.update_install_failed, status))
         }
     }
 

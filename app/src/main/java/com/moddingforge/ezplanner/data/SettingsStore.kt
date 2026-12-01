@@ -1,22 +1,24 @@
 package com.moddingforge.ezplanner.data
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.moddingforge.ezplanner.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Blocks of the overview, in their default order. */
-enum class OverviewBlock(val label: String) {
-    ACCOUNTS("Kontostand / Konten"),
-    BUDGET("Monatsbudget"),
-    SAVINGS("Spartöpfe"),
-    DEBTS("Schuldentöpfe"),
+enum class OverviewBlock(@StringRes val labelRes: Int) {
+    ACCOUNTS(R.string.settings_block_accounts),
+    BUDGET(R.string.settings_block_budget),
+    SAVINGS(R.string.settings_block_savings),
+    DEBTS(R.string.settings_block_debts),
 }
 
 data class Settings(
@@ -28,9 +30,9 @@ data class Settings(
     /** First month the budget debt is tracked ("2026-12"); set on first use. */
     val budgetDebtSince: String? = null,
     /** 0 = like the system, 1 = light, 2 = dark. */
-    val themeMode: Int = 2,
+    val themeMode: Int = 0,
     /** Material You: colors from the wallpaper (Android 12+). */
-    val dynamicColor: Boolean = false,
+    val dynamicColor: Boolean = true,
     /** Index into the dark / light background presets (see ui/theme). */
     val darkBackground: Int = 0,
     val lightBackground: Int = 0,
@@ -39,6 +41,12 @@ data class Settings(
     val themeText: Long = 0,
     val overviewOrder: List<OverviewBlock> = OverviewBlock.entries,
     val overviewHidden: Set<OverviewBlock> = emptySet(),
+    /** Date pattern, "" = by app language (see ui/i18n/RegionFormats). */
+    val datePattern: String = "",
+    /** Language tag that stands for the number style, "" = by app language. */
+    val numberLocale: String = "",
+    /** Currency of budget, pots, analytics and totals (ISO 4217). */
+    val baseCurrency: String = "EUR",
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -56,6 +64,9 @@ class SettingsStore(private val context: Context) {
     private val textKey = longPreferencesKey("theme_text")
     private val orderKey = stringPreferencesKey("overview_order")
     private val hiddenKey = stringPreferencesKey("overview_hidden")
+    private val dateKey = stringPreferencesKey("date_pattern")
+    private val numberKey = stringPreferencesKey("number_locale")
+    private val baseCurrencyKey = stringPreferencesKey("base_currency")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         val order = p[orderKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }.orEmpty()
@@ -64,8 +75,8 @@ class SettingsStore(private val context: Context) {
             warnPercent = p[warnKey] ?: 80,
             budgetDebt = p[debtKey] ?: true,
             budgetDebtSince = p[debtSinceKey],
-            themeMode = p[modeKey] ?: 2,
-            dynamicColor = p[dynamicKey] ?: false,
+            themeMode = p[modeKey] ?: 0,
+            dynamicColor = p[dynamicKey] ?: true,
             darkBackground = p[darkBgKey] ?: 0,
             lightBackground = p[lightBgKey] ?: 0,
             themeAccent = p[accentKey] ?: 0xFF7FA7FF,
@@ -73,6 +84,9 @@ class SettingsStore(private val context: Context) {
             // Blocks added in a later version are appended.
             overviewOrder = order + OverviewBlock.entries.filter { it !in order },
             overviewHidden = p[hiddenKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }?.toSet().orEmpty(),
+            datePattern = p[dateKey] ?: "",
+            numberLocale = p[numberKey] ?: "",
+            baseCurrency = p[baseCurrencyKey] ?: "EUR",
         )
     }
 
@@ -104,6 +118,17 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun setRegion(datePattern: String, numberLocale: String) {
+        context.dataStore.edit {
+            it[dateKey] = datePattern
+            it[numberKey] = numberLocale
+        }
+    }
+
+    suspend fun setBaseCurrency(code: String) {
+        context.dataStore.edit { it[baseCurrencyKey] = code }
+    }
+
     suspend fun setOverview(order: List<OverviewBlock>, hidden: Set<OverviewBlock>) {
         context.dataStore.edit {
             it[orderKey] = order.joinToString(",") { b -> b.name }
@@ -116,6 +141,8 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             it[budgetKey] = settings.monthlyBudgetCents
             it[warnKey] = settings.warnPercent
+            // Amounts in the backup are in its base currency.
+            it[baseCurrencyKey] = settings.baseCurrency
         }
     }
 }

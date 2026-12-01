@@ -1,5 +1,8 @@
 package com.moddingforge.ezplanner.data.backup
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.Snapshot
 import com.moddingforge.ezplanner.data.db.AccountEntity
@@ -16,6 +19,9 @@ import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
+import com.moddingforge.ezplanner.ui.i18n.Builtins
+import com.moddingforge.ezplanner.ui.i18n.displayTitle
+import com.moddingforge.ezplanner.ui.labelRes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -43,7 +49,7 @@ data class BackupFile(
     }
 }
 
-@Serializable data class BSettings(val monthlyBudgetCents: Long, val warnPercent: Int)
+@Serializable data class BSettings(val monthlyBudgetCents: Long, val warnPercent: Int, val baseCurrency: String = "EUR")
 
 @Serializable data class BExpenseType(
     val id: Long, val name: String, val countsTowardBudget: Boolean, val sortOrder: Int, val builtin: Boolean,
@@ -51,7 +57,9 @@ data class BackupFile(
     val countsAsSaving: Boolean? = null,
 )
 
-@Serializable data class BAccount(val id: Long, val name: String, val sortOrder: Int = 0, val archived: Boolean = false)
+@Serializable data class BAccount(
+    val id: Long, val name: String, val sortOrder: Int = 0, val archived: Boolean = false, val currency: String = "EUR",
+)
 
 @Serializable data class BCategory(val id: Long, val name: String, val color: Long, val sortOrder: Int)
 
@@ -74,7 +82,18 @@ data class BackupFile(
     val expenseTypeId: Long? = null, val categoryId: Long? = null, val incomeType: String? = null,
     val potId: Long? = null, val standingOrderId: Long? = null, val dueDate: String? = null,
     val accountId: Long = DefaultData.MAIN_ACCOUNT, val toAccountId: Long? = null, val autoKey: String? = null,
+    val toAmountCents: Long? = null,
 )
+
+/**
+ * A file that cannot be restored. [reason] is the message shown to the user; [detail] is filled
+ * into its placeholder where it has one (what exactly is damaged).
+ */
+class BackupException(
+    @StringRes val reason: Int,
+    val detail: String? = null,
+    cause: Throwable? = null,
+) : IllegalArgumentException(detail, cause)
 
 object BackupManager {
     private val json = Json {
@@ -87,7 +106,7 @@ object BackupManager {
         BackupFile.serializer(),
         BackupFile(
             createdAt = now.toString(),
-            settings = BSettings(s.settings.monthlyBudgetCents, s.settings.warnPercent),
+            settings = BSettings(s.settings.monthlyBudgetCents, s.settings.warnPercent, s.settings.baseCurrency),
             expenseTypes = s.expenseTypes.map { BExpenseType(it.id, it.name, it.countsTowardBudget, it.sortOrder, it.builtin, it.countsAsSaving) },
             categories = s.categories.map { BCategory(it.id, it.name, it.color, it.sortOrder) },
             pots = s.pots.map {
@@ -107,22 +126,22 @@ object BackupManager {
                 BTransaction(
                     it.id, it.date.toString(), it.amountCents, it.kind.name, it.title, it.note, it.expenseTypeId,
                     it.categoryId, it.incomeType?.name, it.potId, it.standingOrderId, it.dueDate?.toString(),
-                    it.accountId, it.toAccountId, it.autoKey,
+                    it.accountId, it.toAccountId, it.autoKey, it.toAmountCents,
                 )
             },
-            accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived) },
+            accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived, it.currency) },
         ),
     )
 
-    /** Parses a backup; throws [IllegalArgumentException] with a readable message if it is not one. */
+    /** Parses a backup; throws [BackupException] with a readable reason if it is not one. */
     fun fromJson(text: String): Snapshot {
         val file = try {
             json.decodeFromString(BackupFile.serializer(), text)
         } catch (e: Exception) {
-            throw IllegalArgumentException("Die Datei ist kein gültiges EzPlanner-Backup.", e)
+            throw BackupException(R.string.settings_backup_error_invalid, cause = e)
         }
-        require(file.format == BackupFile.FORMAT) { "Die Datei ist kein EzPlanner-Backup." }
-        require(file.version <= 1) { "Das Backup stammt aus einer neueren App-Version." }
+        if (file.format != BackupFile.FORMAT) throw BackupException(R.string.settings_backup_error_foreign)
+        if (file.version > 1) throw BackupException(R.string.settings_backup_error_newer)
         return try {
             Snapshot(
                 expenseTypes = file.expenseTypes.map {
@@ -150,38 +169,58 @@ object BackupManager {
                         it.id, LocalDate.parse(it.date), it.amountCents, TxKind.valueOf(it.kind), it.title, it.note,
                         it.expenseTypeId, it.categoryId, it.incomeType?.let(IncomeType::valueOf), it.potId,
                         it.standingOrderId, it.dueDate?.let(LocalDate::parse), it.accountId, it.toAccountId, it.autoKey,
+                        it.toAmountCents,
                     )
                 },
-                settings = Settings(file.settings.monthlyBudgetCents, file.settings.warnPercent),
-                accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived) }
+                settings = Settings(file.settings.monthlyBudgetCents, file.settings.warnPercent, baseCurrency = file.settings.baseCurrency),
+                accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived, it.currency) }
                     .ifEmpty { listOf(DefaultData.mainAccount) },
             )
         } catch (e: Exception) {
-            throw IllegalArgumentException("Das Backup ist beschädigt: ${e.message}", e)
+            throw BackupException(R.string.settings_backup_error_damaged, "${e.message}", e)
         }
     }
 
     /** All bookings as CSV (semicolon separated, German number format, opens directly in Excel). */
-    fun toCsv(s: Snapshot): String {
+    fun toCsv(context: Context, s: Snapshot): String {
         val types = s.expenseTypes.associateBy { it.id }
         val categories = s.categories.associateBy { it.id }
         val pots = s.pots.associateBy { it.id }
         val accounts = s.accounts.associateBy { it.id }
+        // Built-in names (main account, types, categories) in the current language.
+        fun name(n: String?) = n?.let { Builtins.localize(context, it) }
+        val header = listOf(
+            R.string.common_date,
+            R.string.settings_csv_kind,
+            R.string.common_account,
+            R.string.common_title,
+            R.string.common_amount,
+            R.string.settings_csv_account_effect,
+            R.string.settings_csv_expense_type,
+            R.string.settings_csv_category,
+            R.string.settings_csv_income_type,
+            R.string.settings_csv_pot,
+            R.string.settings_csv_standing_order,
+            R.string.settings_csv_note,
+        ).map(context::getString)
+        val regular = context.getString(R.string.settings_csv_income_regular)
+        val other = context.getString(R.string.settings_csv_income_other)
+        val yes = context.getString(R.string.settings_csv_yes)
         val sb = StringBuilder("﻿") // BOM so Excel detects UTF-8
-        sb.appendLine("Datum;Art;Konto;Titel;Betrag;Wirkung Konto;Ausgabentyp;Kategorie;Einkommensart;Topf;Dauerauftrag;Notiz")
+        sb.appendLine(header.joinToString(";") { csvCell(it) })
         for (tx in s.transactions.sortedWith(compareBy({ it.date }, { it.id }))) {
             val cells = listOf(
                 tx.date.toString(),
-                kindLabel(tx.kind),
-                listOfNotNull(accounts[tx.accountId]?.name, tx.toAccountId?.let { accounts[it]?.name }).joinToString(" → "),
-                tx.title,
+                context.getString(tx.kind.labelRes),
+                listOfNotNull(name(accounts[tx.accountId]?.name), tx.toAccountId?.let { name(accounts[it]?.name) }).joinToString(" → "),
+                tx.displayTitle(context),
                 Money.toInput(tx.amountCents).ifEmpty { "0" },
                 Money.toInput(Ledger.accountDelta(tx)).ifEmpty { "0" },
-                tx.expenseTypeId?.let(types::get)?.name.orEmpty(),
-                tx.categoryId?.let(categories::get)?.name.orEmpty(),
-                when (tx.incomeType) { IncomeType.REGULAR -> "Regulär"; IncomeType.OTHER -> "Sonstiges"; null -> "" },
-                tx.potId?.let(pots::get)?.name.orEmpty(),
-                if (tx.standingOrderId != null) "ja" else "",
+                name(tx.expenseTypeId?.let(types::get)?.name).orEmpty(),
+                name(tx.categoryId?.let(categories::get)?.name).orEmpty(),
+                when (tx.incomeType) { IncomeType.REGULAR -> regular; IncomeType.OTHER -> other; null -> "" },
+                name(tx.potId?.let(pots::get)?.name).orEmpty(),
+                if (tx.standingOrderId != null) yes else "",
                 tx.note,
             )
             sb.appendLine(cells.joinToString(";") { csvCell(it) })
@@ -191,14 +230,4 @@ object BackupManager {
 
     private fun csvCell(v: String): String =
         if (v.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
-
-    private fun kindLabel(kind: TxKind) = when (kind) {
-        TxKind.INCOME -> "Einkommen"
-        TxKind.EXPENSE -> "Ausgabe"
-        TxKind.TO_POT -> "In Topf"
-        TxKind.FROM_POT -> "Aus Topf"
-        TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
-        TxKind.POT_ADJUSTMENT -> "Topf-Korrektur"
-        TxKind.TRANSFER -> "Umbuchung"
-    }
 }

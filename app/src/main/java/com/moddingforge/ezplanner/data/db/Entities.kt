@@ -56,6 +56,16 @@ data class AccountEntity(
     val sortOrder: Int = 0,
     /** Hidden from selection; its bookings stay. */
     val archived: Boolean = false,
+    /** ISO 4217 code. All amounts booked on this account are in this currency. */
+    @ColumnInfo(defaultValue = "EUR") val currency: String = "EUR",
+)
+
+/** ECB reference rate: [perEur] units of [currency] for 1 EUR on [date]. */
+@Entity(tableName = "exchange_rates", primaryKeys = ["date", "currency"])
+data class ExchangeRateEntity(
+    val date: LocalDate,
+    val currency: String,
+    val perEur: Double,
 )
 
 @Entity(tableName = "expense_types")
@@ -170,4 +180,9 @@ data class TransactionEntity(
     val toAccountId: Long? = null,
     /** Set on bookings the app maintains itself (e.g. "budget-debt:2026-11"); rewritten on every sync. */
     val autoKey: String? = null,
+    /**
+     * TRANSFER between accounts of different currencies: amount credited to the target account
+     * (its currency). Null = converted at the booking day's rate.
+     */
+    val toAmountCents: Long? = null,
 )

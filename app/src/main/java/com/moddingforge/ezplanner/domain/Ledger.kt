@@ -14,7 +14,10 @@ import java.time.LocalDate
  */
 object Ledger {
 
-    /** Effect of a booking on the total of all accounts (a transfer between own accounts is 0). */
+    /**
+     * Effect of a booking on its account, in the account's currency (a transfer between own
+     * accounts is 0 here; see [accountDeltaFor]).
+     */
     fun accountDelta(tx: TransactionEntity): Long = when (tx.kind) {
         TxKind.INCOME, TxKind.FROM_POT -> tx.amountCents
         TxKind.EXPENSE, TxKind.TO_POT -> -tx.amountCents
@@ -22,10 +25,17 @@ object Ledger {
         TxKind.POT_ADJUSTMENT, TxKind.TRANSFER -> 0
     }
 
-    /** Effect of a booking on one account. */
-    fun accountDeltaFor(tx: TransactionEntity, accountId: Long): Long = when {
+    /** Same as [accountDelta], in the base currency at the booking day's rate. */
+    fun baseDelta(tx: TransactionEntity, fx: Fx = Fx.current): Long = when (tx.kind) {
+        TxKind.INCOME, TxKind.FROM_POT, TxKind.ADJUSTMENT -> fx.toBase(tx)
+        TxKind.EXPENSE, TxKind.TO_POT -> -fx.toBase(tx)
+        TxKind.POT_ADJUSTMENT, TxKind.TRANSFER -> 0
+    }
+
+    /** Effect of a booking on one account, in that account's currency. */
+    fun accountDeltaFor(tx: TransactionEntity, accountId: Long, fx: Fx = Fx.current): Long = when {
         tx.kind == TxKind.TRANSFER -> when (accountId) {
-            tx.toAccountId -> tx.amountCents
+            tx.toAccountId -> fx.received(tx)
             tx.accountId -> -tx.amountCents
             else -> 0
         }
@@ -40,11 +50,13 @@ object Ledger {
      * An "I owe" debt pot is the amount I still owe: borrowing (pot -> account) raises it,
      * repaying (account -> pot) lowers it.
      */
-    fun potDelta(tx: TransactionEntity, pot: PotEntity): Long {
+    fun potDelta(tx: TransactionEntity, pot: PotEntity, fx: Fx = Fx.current): Long {
         val iOwe = pot.direction == DebtDirection.I_OWE
+        // Pots are kept in the base currency.
+        val amount = fx.toBase(tx)
         return when (tx.kind) {
-            TxKind.TO_POT -> if (iOwe) -tx.amountCents else tx.amountCents
-            TxKind.FROM_POT -> if (iOwe) tx.amountCents else -tx.amountCents
+            TxKind.TO_POT -> if (iOwe) -amount else amount
+            TxKind.FROM_POT -> if (iOwe) amount else -amount
             TxKind.POT_ADJUSTMENT -> tx.amountCents
             else -> 0
         }
@@ -58,34 +70,39 @@ object Ledger {
     }
 
     /**
-     * Balance of all accounts together on [asOf] (end of that day). Bookings dated later are
-     * planned and do not count yet, e.g. an expense entered today for the 1st of next month.
+     * Balance of all accounts together on [asOf] (end of that day), in the base currency. Bookings
+     * dated later are planned and do not count yet, e.g. an expense entered today for the 1st of
+     * next month. Accounts in other currencies are converted at the rate of [asOf].
      */
-    fun accountBalance(all: List<TransactionEntity>, asOf: LocalDate): Long =
-        all.filter { !it.date.isAfter(asOf) }.sumOf(::accountDelta)
+    fun accountBalance(all: List<TransactionEntity>, asOf: LocalDate, fx: Fx = Fx.current): Long {
+        val until = all.filter { !it.date.isAfter(asOf) }
+        if (fx.single) return until.sumOf(::accountDelta)
+        val ids = until.flatMap { listOfNotNull(it.accountId, it.toAccountId) }.toSet()
+        return ids.sumOf { id -> fx.toBase(until.sumOf { accountDeltaFor(it, id, fx) }, fx.currencyOf(id), asOf) }
+    }
 
-    fun accountBalanceFor(all: List<TransactionEntity>, accountId: Long, asOf: LocalDate): Long =
-        all.filter { !it.date.isAfter(asOf) }.sumOf { accountDeltaFor(it, accountId) }
+    fun accountBalanceFor(all: List<TransactionEntity>, accountId: Long, asOf: LocalDate, fx: Fx = Fx.current): Long =
+        all.filter { !it.date.isAfter(asOf) }.sumOf { accountDeltaFor(it, accountId, fx) }
 
-    fun accountBalances(all: List<TransactionEntity>, accounts: List<AccountEntity>, asOf: LocalDate): Map<Long, Long> =
-        accounts.associate { a -> a.id to accountBalanceFor(all, a.id, asOf) }
+    fun accountBalances(all: List<TransactionEntity>, accounts: List<AccountEntity>, asOf: LocalDate, fx: Fx = Fx.current): Map<Long, Long> =
+        accounts.associate { a -> a.id to accountBalanceFor(all, a.id, asOf, fx) }
 
     /** Correction that brings [pot] to [targetCents] on [date] without touching the account; null if it already matches. */
-    fun potCorrection(all: List<TransactionEntity>, pot: PotEntity, targetCents: Long, date: LocalDate): TransactionEntity? {
-        val diff = targetCents - potBalances(all, listOf(pot), date).getValue(pot.id)
+    fun potCorrection(all: List<TransactionEntity>, pot: PotEntity, targetCents: Long, date: LocalDate, fx: Fx = Fx.current): TransactionEntity? {
+        val diff = targetCents - potBalances(all, listOf(pot), date, fx).getValue(pot.id)
         if (diff == 0L) return null
         return TransactionEntity(
             date = date, amountCents = diff, kind = TxKind.POT_ADJUSTMENT, title = "Stand angepasst", potId = pot.id,
         )
     }
 
-    fun potBalances(all: List<TransactionEntity>, pots: List<PotEntity>, asOf: LocalDate): Map<Long, Long> {
+    fun potBalances(all: List<TransactionEntity>, pots: List<PotEntity>, asOf: LocalDate, fx: Fx = Fx.current): Map<Long, Long> {
         val byId = pots.associateBy { it.id }
         val result = pots.associate { it.id to 0L }.toMutableMap()
         for (tx in all) {
             if (tx.date.isAfter(asOf)) continue
             val pot = tx.potId?.let(byId::get) ?: continue
-            result[pot.id] = result.getValue(pot.id) + potDelta(tx, pot)
+            result[pot.id] = result.getValue(pot.id) + potDelta(tx, pot, fx)
         }
         return result
     }

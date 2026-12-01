@@ -20,7 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.moddingforge.ezplanner.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -50,12 +53,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 val LocalRepository = staticCompositionLocalOf<EzRepository> { error("No repository") }
 val LocalUpdater = staticCompositionLocalOf<Updater> { error("No updater") }
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    Overview("overview", "Übersicht", Icons.Default.Home),
-    Book("book", "Buchen", Icons.Default.AddCard),
-    Analytics("analytics", "Auswertung", Icons.Default.PieChart),
-    History("history", "Verlauf", Icons.AutoMirrored.Filled.ListAlt),
-    Orders("orders", "Aufträge", Icons.Default.Repeat),
+private enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector) {
+    Overview("overview", R.string.nav_overview, Icons.Default.Home),
+    Book("book", R.string.nav_book, Icons.Default.AddCard),
+    Analytics("analytics", R.string.nav_analytics, Icons.Default.PieChart),
+    History("history", R.string.nav_history, Icons.AutoMirrored.Filled.ListAlt),
+    Orders("orders", R.string.nav_orders, Icons.Default.Repeat),
 }
 
 /** Navigation targets outside the bottom bar. */
@@ -102,7 +105,7 @@ fun EzApp() {
                             selected = currentRoute == tab.route,
                             onClick = { nav.switchTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(stringResource(tab.label)) },
                         )
                     }
                 }

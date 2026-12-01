@@ -45,7 +45,8 @@ object MonthSummaryCalculator {
         all: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
-    ): MonthSummary = summarize(all.filter { YearMonth.from(it.date) == month }, types, categories)
+        fx: Fx = Fx.current,
+    ): MonthSummary = summarize(all.filter { YearMonth.from(it.date) == month }, types, categories, fx)
 
     fun calculate(
         from: LocalDate,
@@ -53,13 +54,15 @@ object MonthSummaryCalculator {
         all: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
-    ): MonthSummary = summarize(all.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }, types, categories)
+        fx: Fx = Fx.current,
+    ): MonthSummary = summarize(all.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }, types, categories, fx)
 
     /** Totals of exactly the given bookings. */
     fun summarize(
         list: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
+        fx: Fx = Fx.current,
     ): MonthSummary {
         val typeById = types.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
@@ -68,26 +71,26 @@ object MonthSummaryCalculator {
 
         // Every type is listed (also with 0), in the user's order; unknown/deleted types last.
         val byType = expenses.groupBy { it.expenseTypeId?.takeIf(typeById::containsKey) }
-        val typeAmounts = types.filter { !it.countsAsSaving }.map { t -> TypeAmount(t, byType[t.id].orEmpty().sumOf { it.amountCents }) } +
-            listOfNotNull(byType[null]?.let { l -> TypeAmount(null, l.sumOf { it.amountCents }) })
+        val typeAmounts = types.filter { !it.countsAsSaving }.map { t -> TypeAmount(t, byType[t.id].orEmpty().sumOf { fx.toBase(it) }) } +
+            listOfNotNull(byType[null]?.let { l -> TypeAmount(null, l.sumOf { fx.toBase(it) }) })
 
         val categoryAmounts = expenses
             .groupBy { it.categoryId?.let(categoryById::get) }
-            .map { (cat, l) -> CategoryAmount(cat, l.sumOf { it.amountCents }) }
+            .map { (cat, l) -> CategoryAmount(cat, l.sumOf { fx.toBase(it) }) }
             .sortedByDescending { it.cents }
 
         return MonthSummary(
-            incomeRegular = list.filter { it.kind == TxKind.INCOME && it.incomeType != IncomeType.OTHER }.sumOf { it.amountCents },
-            incomeOther = list.filter { it.kind == TxKind.INCOME && it.incomeType == IncomeType.OTHER }.sumOf { it.amountCents },
+            incomeRegular = list.filter { it.kind == TxKind.INCOME && it.incomeType != IncomeType.OTHER }.sumOf { fx.toBase(it) },
+            incomeOther = list.filter { it.kind == TxKind.INCOME && it.incomeType == IncomeType.OTHER }.sumOf { fx.toBase(it) },
             expensesByType = typeAmounts,
             investedByType = types.filter { it.countsAsSaving }
-                .map { t -> TypeAmount(t, invested.filter { it.expenseTypeId == t.id }.sumOf { it.amountCents }) },
+                .map { t -> TypeAmount(t, invested.filter { it.expenseTypeId == t.id }.sumOf { fx.toBase(it) }) },
             expensesByCategory = categoryAmounts,
             budgetUsed = expenses
                 .filter { e -> e.expenseTypeId?.let(typeById::get)?.countsTowardBudget == true }
-                .sumOf { it.amountCents },
-            toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { it.amountCents },
-            fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { it.amountCents },
+                .sumOf { fx.toBase(it) },
+            toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { fx.toBase(it) },
+            fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { fx.toBase(it) },
         )
     }
 }

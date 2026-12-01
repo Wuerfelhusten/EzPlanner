@@ -42,16 +42,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Formats
+import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.LocalRepository
@@ -61,18 +68,20 @@ import com.moddingforge.ezplanner.ui.components.EmptyHint
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.MonthSwitcher
 import com.moddingforge.ezplanner.ui.formatDayHeader
+import com.moddingforge.ezplanner.ui.i18n.displayTitle
+import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
 import com.moddingforge.ezplanner.ui.theme.Ez
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
-private enum class Filter(val label: String, val matches: (TransactionEntity) -> Boolean) {
-    ALL("Alle", { true }),
-    INCOME("Einkommen", { it.kind == TxKind.INCOME }),
-    EXPENSE("Ausgaben", { it.kind == TxKind.EXPENSE }),
-    POTS("Sparen & Investieren", { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.POT_ADJUSTMENT }),
-    ADJUST("Anpassungen", { it.kind == TxKind.ADJUSTMENT }),
-    TRANSFERS("Umbuchungen", { it.kind == TxKind.TRANSFER }),
+private enum class Filter(@StringRes val label: Int, val matches: (TransactionEntity) -> Boolean) {
+    ALL(R.string.history_filter_all, { true }),
+    INCOME(R.string.kind_income, { it.kind == TxKind.INCOME }),
+    EXPENSE(R.string.history_filter_expenses, { it.kind == TxKind.EXPENSE }),
+    POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.POT_ADJUSTMENT }),
+    ADJUST(R.string.history_filter_adjustments, { it.kind == TxKind.ADJUSTMENT }),
+    TRANSFERS(R.string.history_filter_transfers, { it.kind == TxKind.TRANSFER }),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,6 +102,7 @@ fun HistoryScreen(nav: NavController) {
     var sub by rememberSaveable { mutableStateOf(0L) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val savingTypeIds = types.filter { it.countsAsSaving }.map { it.id }.toSet()
     val inMonth = transactions.filter { YearMonth.from(it.date) == month }
@@ -110,7 +120,9 @@ fun HistoryScreen(nav: NavController) {
                 else -> tx.categoryId == -sub
             }
         }
-    fun delta(tx: TransactionEntity) = if (accountFilter == 0L) Ledger.accountDelta(tx) else Ledger.accountDeltaFor(tx, accountFilter)
+    // All accounts: totals in the main currency; one account: in its currency.
+    val totalsCurrency = if (accountFilter == 0L) Formats.baseCurrency else Fx.current.currencyOf(accountFilter)
+    fun delta(tx: TransactionEntity) = if (accountFilter == 0L) Ledger.baseDelta(tx) else Ledger.accountDeltaFor(tx, accountFilter)
     val totalIn = visible.sumOf { delta(it).coerceAtLeast(0) }
     val totalOut = visible.sumOf { (-delta(it)).coerceAtLeast(0) }
 
@@ -118,8 +130,8 @@ fun HistoryScreen(nav: NavController) {
         scope.launch {
             repo.deleteTransaction(tx)
             val result = snackbar.showSnackbar(
-                "„${tx.title}“ gelöscht",
-                actionLabel = "Rückgängig",
+                context.getString(R.string.history_deleted, tx.displayTitle(context)),
+                actionLabel = context.getString(R.string.history_undo),
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) repo.restoreTransaction(tx)
@@ -128,7 +140,7 @@ fun HistoryScreen(nav: NavController) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text("Verlauf") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.history_title)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { MonthSwitcher(month, { month = it }, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) },
     ) { padding ->
@@ -138,7 +150,7 @@ fun HistoryScreen(nav: NavController) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(Filter.entries.filter { it != Filter.TRANSFERS || multipleAccounts }) { f ->
-                    FilterChip(selected = filter == f, onClick = { filter = f; sub = 0 }, label = { Text(f.label) })
+                    FilterChip(selected = filter == f, onClick = { filter = f; sub = 0 }, label = { Text(stringResource(f.label)) })
                 }
             }
             if (multipleAccounts) {
@@ -146,9 +158,9 @@ fun HistoryScreen(nav: NavController) {
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { FilterChip(selected = accountFilter == 0L, onClick = { accountFilter = 0L }, label = { Text("Alle Konten") }) }
+                    item { FilterChip(selected = accountFilter == 0L, onClick = { accountFilter = 0L }, label = { Text(stringResource(R.string.history_all_accounts)) }) }
                     items(accounts, key = { "a${it.id}" }) { a ->
-                        FilterChip(selected = accountFilter == a.id, onClick = { accountFilter = a.id }, label = { Text(a.name) })
+                        FilterChip(selected = accountFilter == a.id, onClick = { accountFilter = a.id }, label = { Text(localized(a.name)) })
                     }
                 }
             }
@@ -158,24 +170,24 @@ fun HistoryScreen(nav: NavController) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(types.filter { !it.countsAsSaving }, key = { "t${it.id}" }) { t ->
-                        FilterChip(selected = sub == t.id, onClick = { sub = if (sub == t.id) 0 else t.id }, label = { Text(t.name) })
+                        FilterChip(selected = sub == t.id, onClick = { sub = if (sub == t.id) 0 else t.id }, label = { Text(localized(t.name)) })
                     }
                     items(categories, key = { "c${it.id}" }) { c ->
                         FilterChip(
                             selected = sub == -c.id,
                             onClick = { sub = if (sub == -c.id) 0 else -c.id },
-                            label = { Text(c.name) },
+                            label = { Text(localized(c.name)) },
                             leadingIcon = { ColorDot(Color(c.color.toInt())) },
                         )
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-                Text("Ein: ${Money.format(totalIn)}", color = Ez.money.income, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.history_in, Money.format(totalIn, totalsCurrency)), color = Ez.money.income, style = MaterialTheme.typography.bodyMedium)
                 HSpace(16)
-                Text("Aus: ${Money.format(totalOut)}", color = Ez.money.expense, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.history_out, Money.format(totalOut, totalsCurrency)), color = Ez.money.expense, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "${visible.size} Einträge",
+                    pluralStringResource(R.plurals.history_entries, visible.size, visible.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -184,7 +196,7 @@ fun HistoryScreen(nav: NavController) {
             }
 
             if (visible.isEmpty()) {
-                EmptyHint("Keine Buchungen in diesem Monat.")
+                EmptyHint(stringResource(R.string.history_empty))
             }
             val byDay = visible.groupBy { it.date }
             LazyColumn(
@@ -226,7 +238,7 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
                     .background(MaterialTheme.colorScheme.error.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterEnd,
-            ) { Icon(Icons.Default.Delete, "Löschen", tint = MaterialTheme.colorScheme.error) }
+            ) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete), tint = MaterialTheme.colorScheme.error) }
         },
     ) { content() }
 }
@@ -242,25 +254,28 @@ private fun HistoryItem(
     onClick: () -> Unit,
 ) {
     val delta = if (accountFilter == 0L) Ledger.accountDelta(tx) else Ledger.accountDeltaFor(tx, accountFilter)
-    fun accountName(id: Long?) = accounts.firstOrNull { it.id == id }?.name
+    val cur = Fx.current.currencyOf(if (accountFilter == 0L) tx.accountId else accountFilter)
+    @Composable
+    fun accountName(id: Long?) = accounts.firstOrNull { it.id == id }?.name?.let { localized(it) }
     val pot = pots.firstOrNull { it.id == tx.potId }
     val category = categories.firstOrNull { it.id == tx.categoryId }
+    val planned = stringResource(R.string.common_planned)
     val subtitle = when (tx.kind) {
-        TxKind.EXPENSE -> listOfNotNull(types.firstOrNull { it.id == tx.expenseTypeId }?.name, category?.name)
-        TxKind.INCOME -> listOf(if (tx.incomeType == com.moddingforge.ezplanner.data.db.IncomeType.OTHER) "Sonstiges Einkommen" else "Einkommen")
-        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name, tx.kind.label())
+        TxKind.EXPENSE -> listOfNotNull(types.firstOrNull { it.id == tx.expenseTypeId }?.name?.let { localized(it) }, category?.name?.let { localized(it) })
+        TxKind.INCOME -> listOf(stringResource(if (tx.incomeType == com.moddingforge.ezplanner.data.db.IncomeType.OTHER) R.string.history_income_other else R.string.kind_income))
+        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name?.let { localized(it) }, tx.kind.label())
         TxKind.ADJUSTMENT -> listOf(tx.kind.label())
         TxKind.TRANSFER -> listOf("${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}")
     }.let { parts ->
         // With several accounts, show on which account it happened.
         if (accounts.size > 1 && tx.kind != TxKind.TRANSFER && tx.kind != TxKind.POT_ADJUSTMENT) parts + listOfNotNull(accountName(tx.accountId)) else parts
-    }.joinToString(" · ") + if (tx.date.isAfter(java.time.LocalDate.now())) " · geplant" else ""
+    }.joinToString(" · ") + if (tx.date.isAfter(java.time.LocalDate.now())) " · $planned" else ""
     val (amountText, color) = when (tx.kind) {
         TxKind.POT_ADJUSTMENT -> Money.formatSigned(tx.amountCents) to Ez.money.transfer
-        TxKind.TRANSFER -> (if (accountFilter == 0L) Money.format(tx.amountCents) else Money.formatSigned(delta)) to Ez.money.transfer
-        TxKind.ADJUSTMENT -> Money.formatSigned(delta) to Ez.money.adjustment
-        TxKind.TO_POT, TxKind.FROM_POT -> Money.formatSigned(delta) to Ez.money.transfer
-        else -> Money.formatSigned(delta) to if (tx.kind == TxKind.EXPENSE && types.any { it.id == tx.expenseTypeId && it.countsAsSaving }) Ez.money.transfer else if (delta >= 0) Ez.money.income else Ez.money.expense
+        TxKind.TRANSFER -> (if (accountFilter == 0L) Money.format(tx.amountCents, cur) else Money.formatSigned(delta, cur)) to Ez.money.transfer
+        TxKind.ADJUSTMENT -> Money.formatSigned(delta, cur) to Ez.money.adjustment
+        TxKind.TO_POT, TxKind.FROM_POT -> Money.formatSigned(delta, cur) to Ez.money.transfer
+        else -> Money.formatSigned(delta, cur) to if (tx.kind == TxKind.EXPENSE && types.any { it.id == tx.expenseTypeId && it.countsAsSaving }) Ez.money.transfer else if (delta >= 0) Ez.money.income else Ez.money.expense
     }
 
     Card(
@@ -276,12 +291,12 @@ private fun HistoryItem(
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tx.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(tx.displayTitle(), style = MaterialTheme.typography.bodyLarge)
                     if (tx.standingOrderId != null || tx.dueDate != null) {
                         HSpace(6)
                         Icon(
                             Icons.Default.Repeat,
-                            "Dauerauftrag",
+                            stringResource(R.string.history_standing_order),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),
                         )

@@ -51,10 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.moddingforge.ezplanner.R
+import com.moddingforge.ezplanner.domain.Formats
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.formatDate
 import com.moddingforge.ezplanner.ui.label
@@ -163,21 +166,23 @@ fun MoneyField(
     label: String,
     modifier: Modifier = Modifier,
     allowNegative: Boolean = false,
+    /** ISO code; decides the suffix and the number of decimals. */
+    currency: String = Formats.baseCurrency,
     showError: Boolean = false,
     supportingText: String? = null,
 ) {
-    val parsed = Money.parse(value)
+    val parsed = Money.parse(value, currency)
     val invalid = value.isNotBlank() && (parsed == null || (!allowNegative && parsed < 0))
     val isError = invalid || (showError && (parsed == null || parsed == 0L))
     OutlinedTextField(
         value = value,
         onValueChange = { new -> onValueChange(new.filter { it.isDigit() || it in ",.-" }) },
         label = { Text(label) },
-        suffix = { Text("€") },
+        suffix = { Text(Money.symbol(currency)) },
         singleLine = true,
         isError = isError,
         supportingText = when {
-            invalid -> ({ Text("Ungültiger Betrag") })
+            invalid -> ({ Text(stringResource(R.string.analytics_invalid_amount)) })
             supportingText != null -> ({ Text(supportingText) })
             else -> null
         },
@@ -198,7 +203,7 @@ fun DateField(date: LocalDate, onChange: (LocalDate) -> Unit, label: String, mod
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            trailingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = "Datum wählen") },
+            trailingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.analytics_pick_date)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -221,9 +226,9 @@ fun DateField(date: LocalDate, onChange: (LocalDate) -> Unit, label: String, mod
                         onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     open = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.common_ok)) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.common_cancel)) } },
         ) {
             DatePicker(state = state)
         }
@@ -237,7 +242,7 @@ fun <T> ChoiceChips(
     options: List<T>,
     selected: T,
     onSelect: (T) -> Unit,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     title: String? = null,
     leading: (@Composable (T) -> Unit)? = null,
@@ -275,10 +280,10 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { onChange(month.minusYears(1)) }) {
-            Icon(Icons.Default.KeyboardDoubleArrowLeft, "Ein Jahr zurück")
+            Icon(Icons.Default.KeyboardDoubleArrowLeft, stringResource(R.string.analytics_previous_year))
         }
         IconButton(onClick = { onChange(month.minusMonths(1)) }) {
-            Icon(Icons.Default.ChevronLeft, "Ein Monat zurück")
+            Icon(Icons.Default.ChevronLeft, stringResource(R.string.analytics_previous_month))
         }
         Text(
             month.label(),
@@ -289,10 +294,10 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
                 .clickable { onChange(YearMonth.now()) },
         )
         IconButton(onClick = { onChange(month.plusMonths(1)) }) {
-            Icon(Icons.Default.ChevronRight, "Ein Monat vor")
+            Icon(Icons.Default.ChevronRight, stringResource(R.string.analytics_next_month))
         }
         IconButton(onClick = { onChange(month.plusYears(1)) }) {
-            Icon(Icons.Default.KeyboardDoubleArrowRight, "Ein Jahr vor")
+            Icon(Icons.Default.KeyboardDoubleArrowRight, stringResource(R.string.analytics_next_year))
         }
     }
 }
@@ -303,7 +308,7 @@ fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
     TopAppBar(
         title = { Text(title) },
         navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
         },
         actions = { Row { actions() } },
     )
@@ -330,7 +335,7 @@ fun ConfirmDialog(
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

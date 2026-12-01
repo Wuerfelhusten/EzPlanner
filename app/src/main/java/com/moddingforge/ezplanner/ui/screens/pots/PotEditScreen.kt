@@ -25,11 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
@@ -40,6 +43,7 @@ import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.MoneyField
+import com.moddingforge.ezplanner.ui.i18n.Builtins
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -64,6 +68,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
     val repo = LocalRepository.current
     val form: PotForm = viewModel(key = "pot-$id-$initialKind")
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(id) {
         if (form.loaded) return@LaunchedEffect
@@ -75,7 +80,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             form.loadedBalance = balance
             form.initial = Money.toInput(balance).ifEmpty { "0,00" }
             form.existing = p
-            form.name = p.name
+            form.name = Builtins.localize(context, p.name)
             form.kind = p.kind
             form.person = p.person.orEmpty()
             form.direction = p.direction ?: DebtDirection.OWES_ME
@@ -120,7 +125,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
                         date = LocalDate.now(),
                         amountCents = initial,
                         kind = TxKind.POT_ADJUSTMENT,
-                        title = "Anfangsbestand",
+                        title = context.getString(R.string.builtin_title_initial),
                         potId = potId,
                     ),
                 )
@@ -133,9 +138,9 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
         topBar = {
             BackTopBar(
                 when {
-                    existing != null -> "Topf bearbeiten"
-                    isDebt -> "Neuer Schuldentopf"
-                    else -> "Neuer Spartopf"
+                    existing != null -> stringResource(R.string.pots_edit_title)
+                    isDebt -> stringResource(R.string.pots_new_debt)
+                    else -> stringResource(R.string.pots_new_savings)
                 },
                 onBack = { nav.popBackStack() },
             )
@@ -152,25 +157,25 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
         ) {
             if (existing == null) {
                 ChoiceChips(
-                    title = "Art",
+                    title = stringResource(R.string.pots_kind),
                     options = PotKind.entries,
                     selected = form.kind,
                     onSelect = { form.kind = it },
-                    label = { if (it == PotKind.SAVINGS) "Spartopf" else "Schuldentopf" },
+                    label = { if (it == PotKind.SAVINGS) stringResource(R.string.pot_subtitle_savings) else stringResource(R.string.pots_kind_debt) },
                 )
             }
             if (isDebt) {
                 ChoiceChips(
-                    title = "Richtung",
+                    title = stringResource(R.string.pots_direction),
                     options = DebtDirection.entries,
                     selected = form.direction,
                     onSelect = { form.direction = it },
-                    label = { if (it == DebtDirection.OWES_ME) "Jemand schuldet mir" else "Ich schulde jemandem" },
+                    label = { if (it == DebtDirection.OWES_ME) stringResource(R.string.pot_subtitle_someone_owes_me) else stringResource(R.string.pot_subtitle_i_owe_someone) },
                 )
                 OutlinedTextField(
                     value = form.person,
                     onValueChange = { form.person = it },
-                    label = { Text("Person") },
+                    label = { Text(stringResource(R.string.pots_person)) },
                     singleLine = true,
                     isError = form.showErrors && form.person.isBlank() && form.name.isBlank(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -180,23 +185,23 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             OutlinedTextField(
                 value = form.name,
                 onValueChange = { form.name = it },
-                label = { Text(if (isDebt) "Bezeichnung (optional, z. B. „Konzertkarten“)" else "Name (z. B. Notgroschen)") },
+                label = { Text(if (isDebt) stringResource(R.string.pots_name_debt) else stringResource(R.string.pots_name_savings)) },
                 singleLine = true,
                 isError = form.showErrors && form.name.isBlank() && !(isDebt && form.person.isNotBlank()),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (!isDebt) {
-                MoneyField(form.target, { form.target = it }, "Sparziel (optional)")
+                MoneyField(form.target, { form.target = it }, stringResource(R.string.pots_goal_optional))
                 if (form.target.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Bei erreichtem Ziel archivieren", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.pots_archive_on_goal), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 if (form.archiveOnGoal) {
-                                    "Der Topf wandert ins Archiv, sobald das Ziel erreicht ist – Geld und Verlauf bleiben."
+                                    stringResource(R.string.pots_archive_on_goal_on)
                                 } else {
-                                    "Aus: Der Topf bleibt in der Übersicht und zeigt „Ziel erreicht“."
+                                    stringResource(R.string.pots_archive_on_goal_off)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -211,31 +216,31 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
                 MoneyField(
                     form.initial,
                     { form.initial = it },
-                    if (isDebt) "Aktuell offener Betrag" else "Aktueller Stand",
+                    if (isDebt) stringResource(R.string.pots_current_debt) else stringResource(R.string.pots_current_balance),
                     allowNegative = true,
                     supportingText = if (diff == 0L) {
-                        "Ändert nur den Topf – kein Einkommen, keine Ausgabe, Konto bleibt gleich."
+                        stringResource(R.string.pots_balance_hint_unchanged)
                     } else {
-                        "Korrektur nur im Topf: ${Money.formatSigned(diff)}"
+                        stringResource(R.string.pots_balance_hint_correction, Money.formatSigned(diff))
                     },
                 )
             } else {
                 MoneyField(
                     form.initial,
                     { form.initial = it },
-                    if (isDebt) "Aktuell offener Betrag (optional)" else "Aktueller Stand (optional)",
-                    supportingText = "Wird nur im Topf erfasst, das Konto bleibt unverändert.",
+                    if (isDebt) stringResource(R.string.pots_current_debt_optional) else stringResource(R.string.pots_current_balance_optional),
+                    supportingText = stringResource(R.string.pots_initial_hint),
                 )
             }
             OutlinedTextField(
                 value = form.note,
                 onValueChange = { form.note = it },
-                label = { Text("Notiz (optional)") },
+                label = { Text(stringResource(R.string.common_note_optional)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (isDebt) {
                 Text(
-                    "Verleihen und Rückzahlungen buchst du danach direkt im Topf – so bleibt der Verlauf erhalten.",
+                    stringResource(R.string.pots_debt_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -245,7 +250,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-            ) { Text("Speichern") }
+            ) { Text(stringResource(R.string.common_save)) }
         }
     }
 }

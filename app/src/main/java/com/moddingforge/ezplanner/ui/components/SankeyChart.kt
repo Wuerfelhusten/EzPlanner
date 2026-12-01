@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -27,9 +31,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.SankeyData
 import com.moddingforge.ezplanner.domain.SankeyRole
+import com.moddingforge.ezplanner.ui.i18n.Builtins
 import com.moddingforge.ezplanner.ui.theme.Ez
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,6 +62,25 @@ fun SankeyChart(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val pill = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
     val totalColor = MaterialTheme.colorScheme.primary
+
+    // Nodes the app names itself get their text from the role; user names follow the language
+    // only when they are built-in names.
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val roleLabels = mapOf(
+        SankeyRole.INCOME to stringResource(R.string.analytics_income),
+        SankeyRole.OTHER_INCOME to stringResource(R.string.analytics_sankey_other_income),
+        SankeyRole.FROM_POTS to stringResource(R.string.analytics_from_pots),
+        SankeyRole.DEFICIT to stringResource(R.string.analytics_sankey_from_account),
+        SankeyRole.TOTAL to stringResource(R.string.analytics_sankey_total),
+        SankeyRole.EXPENSE_TYPE to stringResource(R.string.analytics_no_type),
+        SankeyRole.SAVING to stringResource(R.string.analytics_sankey_saving),
+        SankeyRole.REST to stringResource(R.string.analytics_left_over),
+        SankeyRole.CATEGORY to stringResource(R.string.analytics_no_category),
+    )
+    val labels = remember(data, configuration, roleLabels) {
+        data.nodes.associate { n -> n.key to (n.label?.let { Builtins.localize(context, it) } ?: roleLabels[n.role].orEmpty()) }
+    }
 
     val columns = (data.nodes.maxOfOrNull { it.column } ?: 0) + 1
     val typeKeys = data.nodes.filter { it.role == SankeyRole.EXPENSE_TYPE }.map { it.key }
@@ -151,7 +176,7 @@ fun SankeyChart(
                 // The last column has the reserved label width, the others the gap to the next column.
                 val maxLabel = if (n.column == columns - 1) labelW.toPx() - 8.dp.toPx() else cg - nw - 8.dp.toPx()
                 val nameLayout = measurer.measure(
-                    n.label,
+                    labels.getValue(n.key),
                     TextStyle(color = onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium),
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,

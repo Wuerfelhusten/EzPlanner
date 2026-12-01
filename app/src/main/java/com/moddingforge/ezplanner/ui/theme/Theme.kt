@@ -2,6 +2,7 @@ package com.moddingforge.ezplanner.ui.theme
 
 import android.app.Activity
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +24,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
 
 /** A background family: page, cards and text colors that belong together. */
 data class BackgroundPreset(
-    val name: String,
+    @StringRes val nameRes: Int,
     val background: Color,
     val surfaceLow: Color,
     val surfaceHigh: Color,
@@ -39,18 +41,18 @@ data class BackgroundPreset(
 )
 
 val DarkBackgrounds = listOf(
-    BackgroundPreset("Dunkel", Color(0xFF0F1114), Color(0xFF181B20), Color(0xFF22262D), Color(0xFF2B3038), Color(0xFFE6E8EC), Color(0xFFA4AAB4), Color(0xFF4A505A), Color(0xFF30353D)),
-    BackgroundPreset("Schwarz", Color(0xFF000000), Color(0xFF0E0F11), Color(0xFF17191C), Color(0xFF212428), Color(0xFFE6E8EC), Color(0xFFA4AAB4), Color(0xFF45494F), Color(0xFF2A2D32)),
-    BackgroundPreset("Nachtblau", Color(0xFF0D1424), Color(0xFF141C2F), Color(0xFF1C263B), Color(0xFF253048), Color(0xFFE3E8F2), Color(0xFFA0AABD), Color(0xFF46506A), Color(0xFF2C3550)),
-    BackgroundPreset("Waldgrün", Color(0xFF0E1713), Color(0xFF15201B), Color(0xFF1D2A24), Color(0xFF26352E), Color(0xFFE2EBE6), Color(0xFFA1B0A8), Color(0xFF47554E), Color(0xFF2C3832)),
-    BackgroundPreset("Pflaume", Color(0xFF16101A), Color(0xFF1E1724), Color(0xFF282030), Color(0xFF32293B), Color(0xFFEDE6F0), Color(0xFFB2A7B8), Color(0xFF53485A), Color(0xFF372E3E)),
+    BackgroundPreset(R.string.settings_theme_dark, Color(0xFF0F1114), Color(0xFF181B20), Color(0xFF22262D), Color(0xFF2B3038), Color(0xFFE6E8EC), Color(0xFFA4AAB4), Color(0xFF4A505A), Color(0xFF30353D)),
+    BackgroundPreset(R.string.settings_theme_black, Color(0xFF000000), Color(0xFF0E0F11), Color(0xFF17191C), Color(0xFF212428), Color(0xFFE6E8EC), Color(0xFFA4AAB4), Color(0xFF45494F), Color(0xFF2A2D32)),
+    BackgroundPreset(R.string.settings_theme_night_blue, Color(0xFF0D1424), Color(0xFF141C2F), Color(0xFF1C263B), Color(0xFF253048), Color(0xFFE3E8F2), Color(0xFFA0AABD), Color(0xFF46506A), Color(0xFF2C3550)),
+    BackgroundPreset(R.string.settings_theme_forest_green, Color(0xFF0E1713), Color(0xFF15201B), Color(0xFF1D2A24), Color(0xFF26352E), Color(0xFFE2EBE6), Color(0xFFA1B0A8), Color(0xFF47554E), Color(0xFF2C3832)),
+    BackgroundPreset(R.string.settings_theme_plum, Color(0xFF16101A), Color(0xFF1E1724), Color(0xFF282030), Color(0xFF32293B), Color(0xFFEDE6F0), Color(0xFFB2A7B8), Color(0xFF53485A), Color(0xFF372E3E)),
 )
 
 val LightBackgrounds = listOf(
-    BackgroundPreset("Hell", Color(0xFFF3F4F7), Color(0xFFF8F9FB), Color(0xFFFFFFFF), Color(0xFFE8EAEE), Color(0xFF1B1E23), Color(0xFF5C6370), Color(0xFFB5BAC3), Color(0xFFDADDE3)),
-    BackgroundPreset("Sand", Color(0xFFF3EEE5), Color(0xFFF8F4EC), Color(0xFFFFFBF4), Color(0xFFE9E1D3), Color(0xFF2A251D), Color(0xFF6E6455), Color(0xFFBFB4A2), Color(0xFFE0D6C5)),
-    BackgroundPreset("Mint", Color(0xFFEEF5F1), Color(0xFFF5FAF7), Color(0xFFFFFFFF), Color(0xFFDFEBE4), Color(0xFF17231D), Color(0xFF586A60), Color(0xFFADBFB4), Color(0xFFD4E2DA)),
-    BackgroundPreset("Himmel", Color(0xFFEEF2FA), Color(0xFFF5F7FC), Color(0xFFFFFFFF), Color(0xFFDFE6F3), Color(0xFF18202E), Color(0xFF59647A), Color(0xFFAEB9CC), Color(0xFFD5DDEC)),
+    BackgroundPreset(R.string.settings_theme_light, Color(0xFFF3F4F7), Color(0xFFF8F9FB), Color(0xFFFFFFFF), Color(0xFFE8EAEE), Color(0xFF1B1E23), Color(0xFF5C6370), Color(0xFFB5BAC3), Color(0xFFDADDE3)),
+    BackgroundPreset(R.string.settings_theme_sand, Color(0xFFF3EEE5), Color(0xFFF8F4EC), Color(0xFFFFFBF4), Color(0xFFE9E1D3), Color(0xFF2A251D), Color(0xFF6E6455), Color(0xFFBFB4A2), Color(0xFFE0D6C5)),
+    BackgroundPreset(R.string.settings_theme_mint, Color(0xFFEEF5F1), Color(0xFFF5FAF7), Color(0xFFFFFFFF), Color(0xFFDFEBE4), Color(0xFF17231D), Color(0xFF586A60), Color(0xFFADBFB4), Color(0xFFD4E2DA)),
+    BackgroundPreset(R.string.settings_theme_sky, Color(0xFFEEF2FA), Color(0xFFF5F7FC), Color(0xFFFFFFFF), Color(0xFFDFE6F3), Color(0xFF18202E), Color(0xFF59647A), Color(0xFFAEB9CC), Color(0xFFD5DDEC)),
 )
 
 val AccentColors = listOf(0xFF7FA7FF, 0xFF4CD08A, 0xFFFFB454, 0xFFB18CFF, 0xFF4DD0E1, 0xFFFF7A9A, 0xFFFFD54F, 0xFFFF6B6B)

@@ -3,6 +3,16 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.7.0
+
+- Sprachen: Deutsch, Englisch und Französisch – standardmäßig wie das System, unter Einstellungen → Sprache & Region wählbar
+- Mitgelieferte Namen (Ausgabentypen, Kategorien, Girokonto, Budget-Überzug …) wechseln mit der Sprache, solange sie nicht umbenannt wurden
+- Datums- und Zahlenformat richten sich nach der Sprache und lassen sich einzeln einstellen
+- Währungen: Jedes Konto hat eine feste Währung, auch Fremdwährungen. Budget, Töpfe, Auswertung und Gesamtstand laufen in der Hauptwährung; umgerechnet wird mit den täglichen Referenzkursen der Europäischen Zentralbank (jede Buchung zum Kurs ihres Tages)
+- Umbuchungen zwischen Konten verschiedener Währungen: Gutschrift wird zum Tageskurs vorgeschlagen und kann angepasst werden
+- Dauerauftrag bearbeiten ändert nur noch künftige Termine – bereits gebuchte Einträge bleiben unverändert. „Diese Buchung auch anpassen“ ist nicht mehr vorausgewählt, sondern muss bewusst eingeschaltet werden
+- Neue Standard-Darstellung: hell oder dunkel wie das System, mit Material-You-Farben (eigene Einstellungen bleiben erhalten)
+
 ## 2.6.0
 
 - Mehrere Konten: z. B. Girokonto, Tagesgeld und ein Urlaubskonto, mit Umbuchungen zwischen den Konten (auch als Dauerauftrag). Mit nur einem Konto bleibt alles wie gewohnt

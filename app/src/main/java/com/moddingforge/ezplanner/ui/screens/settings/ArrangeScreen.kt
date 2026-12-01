@@ -24,14 +24,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.SectionCard
+import com.moddingforge.ezplanner.ui.i18n.localized
 import kotlinx.coroutines.launch
 
 private fun <T> List<T>.moved(index: Int, delta: Int): List<T> {
@@ -54,7 +57,7 @@ fun ArrangeScreen(nav: NavController) {
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
 
-    Scaffold(topBar = { BackTopBar("Übersicht anpassen", { nav.popBackStack() }) }) { padding ->
+    Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_arrange_title), { nav.popBackStack() }) }) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -64,13 +67,13 @@ fun ArrangeScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             settings?.let { s ->
-                SectionCard(title = "Bausteine der Übersicht") {
+                SectionCard(title = stringResource(R.string.settings_arrange_blocks)) {
                     Text(
-                        "Mit den Pfeilen verschieben, mit dem Auge ein- oder ausblenden.",
+                        stringResource(R.string.settings_arrange_blocks_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OrderList(s.overviewOrder, { it.label }, onMove = { list ->
+                    OrderList(s.overviewOrder, { stringResource(it.labelRes) }, onMove = { list ->
                         scope.launch { repo.settingsStore.setOverview(list, s.overviewHidden) }
                     }) { block ->
                         val hidden = block in s.overviewHidden
@@ -78,34 +81,34 @@ fun ArrangeScreen(nav: NavController) {
                             val newHidden = if (hidden) s.overviewHidden - block else s.overviewHidden + block
                             scope.launch { repo.settingsStore.setOverview(s.overviewOrder, newHidden) }
                         }) {
-                            if (hidden) Icon(Icons.Default.VisibilityOff, "Einblenden") else Icon(Icons.Default.Visibility, "Ausblenden")
+                            if (hidden) Icon(Icons.Default.VisibilityOff, stringResource(R.string.settings_arrange_show)) else Icon(Icons.Default.Visibility, stringResource(R.string.settings_arrange_hide))
                         }
                     }
                 }
             }
             val activeAccounts = accounts.filter { !it.archived }
             if (activeAccounts.size > 1) {
-                SectionCard(title = "Konten") {
-                    OrderList(activeAccounts, { it.name }, onMove = { scope.launch { repo.reorderAccounts(it) } })
+                SectionCard(title = stringResource(R.string.settings_accounts)) {
+                    OrderList(activeAccounts, { localized(it.name) }, onMove = { scope.launch { repo.reorderAccounts(it) } })
                 }
             }
             val savings = pots.filter { !it.archived && it.kind == PotKind.SAVINGS }
             if (savings.size > 1) {
-                SectionCard(title = "Spartöpfe") {
-                    OrderList(savings, { it.name }, onMove = { scope.launch { repo.reorderPots(it) } })
+                SectionCard(title = stringResource(R.string.settings_block_savings)) {
+                    OrderList(savings, { localized(it.name) }, onMove = { scope.launch { repo.reorderPots(it) } })
                 }
             }
             val debts = pots.filter { !it.archived && it.kind == PotKind.DEBT }
             if (debts.size > 1) {
-                SectionCard(title = "Schuldentöpfe") {
-                    OrderList(debts, { it.name }, onMove = { scope.launch { repo.reorderPots(it) } })
+                SectionCard(title = stringResource(R.string.settings_block_debts)) {
+                    OrderList(debts, { localized(it.name) }, onMove = { scope.launch { repo.reorderPots(it) } })
                 }
             }
-            SectionCard(title = "Ausgabentypen") {
-                OrderList(types, { it.name }, onMove = { scope.launch { repo.reorderExpenseTypes(it) } })
+            SectionCard(title = stringResource(R.string.settings_expense_types)) {
+                OrderList(types, { localized(it.name) }, onMove = { scope.launch { repo.reorderExpenseTypes(it) } })
             }
-            SectionCard(title = "Kategorien") {
-                OrderList(categories, { it.name }, onMove = { scope.launch { repo.reorderCategories(it) } })
+            SectionCard(title = stringResource(R.string.settings_categories)) {
+                OrderList(categories, { localized(it.name) }, onMove = { scope.launch { repo.reorderCategories(it) } })
             }
         }
     }
@@ -114,7 +117,7 @@ fun ArrangeScreen(nav: NavController) {
 @Composable
 private fun <T> OrderList(
     items: List<T>,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onMove: (List<T>) -> Unit,
     extra: (@Composable (T) -> Unit)? = null,
 ) {
@@ -124,10 +127,10 @@ private fun <T> OrderList(
             Text(label(item), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             extra?.invoke(item)
             IconButton(onClick = { onMove(items.moved(i, -1)) }, enabled = i > 0) {
-                Icon(Icons.Default.KeyboardArrowUp, "Nach oben")
+                Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.settings_arrange_move_up))
             }
             IconButton(onClick = { onMove(items.moved(i, 1)) }, enabled = i < items.lastIndex) {
-                Icon(Icons.Default.KeyboardArrowDown, "Nach unten")
+                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.settings_arrange_move_down))
             }
         }
     }

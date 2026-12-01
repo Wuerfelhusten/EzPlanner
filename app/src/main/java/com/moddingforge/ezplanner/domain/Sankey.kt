@@ -9,7 +9,12 @@ enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, DEFICIT, TOTAL, EXPENSE
 
 data class SankeyNode(
     val key: String,
-    val label: String,
+    /**
+     * A user-defined name (expense type / category), shown as is. null for the nodes the app
+     * names itself (income, total, rest ..., or a missing type / category): the UI picks their
+     * text from [role].
+     */
+    val label: String?,
     val column: Int,
     val role: SankeyRole,
     /** Own color (categories), otherwise chosen from [role] / position by the UI. */
@@ -36,8 +41,9 @@ object SankeyBuilder {
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         byCategory: Boolean,
+        fx: Fx = Fx.current,
     ): SankeyData {
-        val s = MonthSummaryCalculator.summarize(list, types, categories)
+        val s = MonthSummaryCalculator.summarize(list, types, categories, fx)
         val nodes = mutableListOf<SankeyNode>()
         val links = mutableListOf<SankeyLink>()
         val total = "total"
@@ -47,28 +53,29 @@ object SankeyBuilder {
         val potNets = list
             .filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }
             .groupBy { it.potId }
-            .values.map { txs -> txs.sumOf { if (it.kind == TxKind.TO_POT) it.amountCents else -it.amountCents } }
+            .values.map { txs -> txs.sumOf { if (it.kind == TxKind.TO_POT) fx.toBase(it) else -fx.toBase(it) } }
         val toPots = potNets.filter { it > 0 }.sum()
         val fromPots = -potNets.filter { it < 0 }.sum()
 
         val inflow = s.incomeRegular + s.incomeOther + fromPots
         val outflow = s.expensesTotal + s.invested + toPots
-        fun source(key: String, label: String, role: SankeyRole, value: Long) {
+        fun source(key: String, role: SankeyRole, value: Long) {
             if (value <= 0) return
-            nodes += SankeyNode(key, label, 0, role)
+            nodes += SankeyNode(key, null, 0, role)
             links += SankeyLink(key, total, value)
         }
-        source("in:regular", "Einkommen", SankeyRole.INCOME, s.incomeRegular)
-        source("in:other", "Sonstiges Einkommen", SankeyRole.OTHER_INCOME, s.incomeOther)
-        source("in:pots", "Aus Töpfen", SankeyRole.FROM_POTS, fromPots)
-        source("in:deficit", "Aus dem Konto", SankeyRole.DEFICIT, outflow - inflow)
+        source("in:regular", SankeyRole.INCOME, s.incomeRegular)
+        source("in:other", SankeyRole.OTHER_INCOME, s.incomeOther)
+        source("in:pots", SankeyRole.FROM_POTS, fromPots)
+        source("in:deficit", SankeyRole.DEFICIT, outflow - inflow)
         if (links.isEmpty()) return SankeyData(emptyList(), emptyList())
         // "Gesamt", not "Einnahmen": it also contains money from pots and from the account.
-        nodes += SankeyNode(total, "Gesamt", 1, SankeyRole.TOTAL)
+        nodes += SankeyNode(total, null, 1, SankeyRole.TOTAL)
 
         s.expensesByType.filter { it.cents > 0 }.sortedByDescending { it.cents }.forEach { t ->
             val key = "type:${t.type?.id ?: 0}"
-            nodes += SankeyNode(key, t.type?.name ?: "Ohne Typ", 2, SankeyRole.EXPENSE_TYPE)
+            // null = "Ohne Typ"
+            nodes += SankeyNode(key, t.type?.name, 2, SankeyRole.EXPENSE_TYPE)
             links += SankeyLink(total, key, t.cents)
         }
         s.investedByType.filter { it.cents > 0 }.forEach { t ->
@@ -77,11 +84,11 @@ object SankeyBuilder {
             links += SankeyLink(total, key, t.cents)
         }
         if (toPots > 0) {
-            nodes += SankeyNode("saving", "Sparen & Töpfe", 2, SankeyRole.SAVING)
+            nodes += SankeyNode("saving", null, 2, SankeyRole.SAVING)
             links += SankeyLink(total, "saving", toPots)
         }
         if (inflow > outflow) {
-            nodes += SankeyNode("rest", "Übrig", 2, SankeyRole.REST)
+            nodes += SankeyNode("rest", null, 2, SankeyRole.REST)
             links += SankeyLink(total, "rest", inflow - outflow)
         }
 
@@ -91,13 +98,13 @@ object SankeyBuilder {
             val expenses = list.filter { it.kind == TxKind.EXPENSE }
             // Type -> category flows; one node per category, shared by all types.
             val pairs = expenses.groupBy { (it.expenseTypeId?.takeIf(typeIds::contains) ?: 0L) to (it.categoryId?.takeIf(categoryById::containsKey) ?: 0L) }
-            val catTotals = pairs.entries.groupBy({ it.key.second }, { it.value.sumOf { tx -> tx.amountCents } }).mapValues { it.value.sum() }
+            val catTotals = pairs.entries.groupBy({ it.key.second }, { it.value.sumOf { tx -> fx.toBase(tx) } }).mapValues { it.value.sum() }
             catTotals.entries.sortedByDescending { it.value }.forEach { (catId, _) ->
                 val cat = categoryById[catId]
-                nodes += SankeyNode("cat:$catId", cat?.name ?: "Ohne Kategorie", 3, SankeyRole.CATEGORY, cat?.color ?: 0xFF5F6670)
+                nodes += SankeyNode("cat:$catId", cat?.name /* null = "Ohne Kategorie" */, 3, SankeyRole.CATEGORY, cat?.color ?: 0xFF5F6670)
             }
             pairs.forEach { (key, txs) ->
-                links += SankeyLink("type:${key.first}", "cat:${key.second}", txs.sumOf { it.amountCents })
+                links += SankeyLink("type:${key.first}", "cat:${key.second}", txs.sumOf { fx.toBase(it) })
             }
         }
         return SankeyData(nodes, links.filter { it.value > 0 })

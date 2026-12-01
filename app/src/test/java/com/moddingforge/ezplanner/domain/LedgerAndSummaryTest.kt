@@ -144,8 +144,8 @@ class LedgerAndSummaryTest {
         assertEquals(null, Money.parse("abc"))
         assertEquals(null, Money.parse("1,2,3"))
         assertEquals(null, Money.parse("1,234"))
-        assertEquals("1.234,56 €", Money.format(123456))
-        assertEquals("-5,00 €", Money.format(-500))
+        assertEquals("1.234,56 €", Money.format(123456).replace(' ', ' '))
+        assertEquals("-5,00 €", Money.format(-500).replace(' ', ' '))
         assertEquals("1234,56", Money.toInput(123456))
     }
 }

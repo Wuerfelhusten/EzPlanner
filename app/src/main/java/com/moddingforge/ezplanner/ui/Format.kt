@@ -1,71 +1,103 @@
 package com.moddingforge.ezplanner.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Formats
+import com.moddingforge.ezplanner.ui.i18n.localized
+import com.moddingforge.ezplanner.ui.i18n.monthLabel
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import java.util.Locale
 
-private val German = Locale.GERMANY
-private val dateFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy", German)
-private val dayHeaderFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", German)
+/** "31.12.2026" / "31/12/2026" / "12/31/2026" / "2026-12-31", see Settings → Language & region. */
+fun LocalDate.formatDate(): String = format(DateTimeFormatter.ofPattern(Formats.datePattern, Formats.dateLocale))
 
-fun LocalDate.formatDate(): String = format(dateFormat)
+/** "Dienstag, 1. Dezember 2026" / "Tuesday, December 1, 2026" / "mardi 1 décembre 2026". */
+fun LocalDate.formatDayHeader(): String =
+    format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Formats.dateLocale))
+        .replaceFirstChar { it.titlecase(Formats.dateLocale) }
 
-fun LocalDate.formatDayHeader(): String = format(dayHeaderFormat)
+// Used inside sentences: as the language writes it ("Dezember", "December", "décembre").
+fun YearMonth.monthName(): String =
+    month.getDisplayName(TextStyle.FULL_STANDALONE, Formats.dateLocale)
 
-fun YearMonth.monthName(): String = month.getDisplayName(TextStyle.FULL_STANDALONE, German)
+/** Short month name for chart axes: "Dez", "Dec", "déc.". */
+fun YearMonth.shortMonthName(): String =
+    month.getDisplayName(TextStyle.SHORT_STANDALONE, Formats.dateLocale).replaceFirstChar { it.titlecase(Formats.dateLocale) }
 
-fun YearMonth.label(): String = "${monthName()} $year"
+fun YearMonth.label(): String = monthLabel(this, Formats.dateLocale)
 
-fun Interval.label(): String = when (this) {
-    Interval.MONTHLY -> "Monatlich"
-    Interval.QUARTERLY -> "Vierteljährlich"
-    Interval.HALF_YEARLY -> "Halbjährlich"
-    Interval.YEARLY -> "Jährlich"
-}
+@get:StringRes
+val Interval.labelRes: Int
+    get() = when (this) {
+        Interval.MONTHLY -> R.string.interval_monthly
+        Interval.QUARTERLY -> R.string.interval_quarterly
+        Interval.HALF_YEARLY -> R.string.interval_half_yearly
+        Interval.YEARLY -> R.string.interval_yearly
+    }
 
-fun TxKind.label(): String = when (this) {
-    TxKind.INCOME -> "Einkommen"
-    TxKind.EXPENSE -> "Ausgabe"
-    TxKind.TO_POT -> "In Topf"
-    TxKind.FROM_POT -> "Aus Topf"
-    TxKind.ADJUSTMENT -> "Kontostand-Anpassung"
-    TxKind.POT_ADJUSTMENT -> "Topf-Korrektur"
-    TxKind.TRANSFER -> "Umbuchung"
-}
+@Composable
+fun Interval.label(): String = stringResource(labelRes)
 
-/** Human wording of a pot transfer, depending on the pot (savings, lent, borrowed). */
-fun PotEntity?.actionLabel(kind: TxKind): String {
+@get:StringRes
+val TxKind.labelRes: Int
+    get() = when (this) {
+        TxKind.INCOME -> R.string.kind_income
+        TxKind.EXPENSE -> R.string.kind_expense
+        TxKind.TO_POT -> R.string.kind_to_pot
+        TxKind.FROM_POT -> R.string.kind_from_pot
+        TxKind.ADJUSTMENT -> R.string.kind_adjustment
+        TxKind.POT_ADJUSTMENT -> R.string.kind_pot_adjustment
+        TxKind.TRANSFER -> R.string.kind_transfer
+    }
+
+@Composable
+fun TxKind.label(): String = stringResource(labelRes)
+
+/** Wording of a pot transfer, depending on the pot (savings, lent, borrowed). */
+@StringRes
+fun PotEntity?.actionLabelRes(kind: TxKind): Int {
     val pot = this
     return when {
         pot == null || pot.kind == PotKind.SAVINGS -> when (kind) {
-            TxKind.TO_POT -> "Einzahlen"
-            TxKind.FROM_POT -> "Entnehmen"
-            else -> "Korrektur / Zinsen"
+            TxKind.TO_POT -> R.string.pot_action_deposit
+            TxKind.FROM_POT -> R.string.pot_action_withdraw
+            else -> R.string.pot_action_correct_savings
         }
         pot.direction == DebtDirection.I_OWE -> when (kind) {
-            TxKind.FROM_POT -> "Geld geliehen bekommen"
-            TxKind.TO_POT -> "Zurückgezahlt"
-            else -> "Schuld korrigieren"
+            TxKind.FROM_POT -> R.string.pot_action_borrowed
+            TxKind.TO_POT -> R.string.pot_action_repaid
+            else -> R.string.pot_action_correct_debt
         }
         else -> when (kind) {
-            TxKind.TO_POT -> "Geld verliehen"
-            TxKind.FROM_POT -> "Rückzahlung erhalten"
-            else -> "Forderung korrigieren"
+            TxKind.TO_POT -> R.string.pot_action_lent
+            TxKind.FROM_POT -> R.string.pot_action_received
+            else -> R.string.pot_action_correct_claim
         }
     }
 }
 
+@Composable
+fun PotEntity?.actionLabel(kind: TxKind): String = stringResource(actionLabelRes(kind))
+
 /** "Max schuldet mir" / "Ich schulde Max" / "Spartopf". */
+@Composable
 fun PotEntity.subtitle(): String = when {
-    system != null -> "Überzogenes Budget"
-    kind == PotKind.SAVINGS -> "Spartopf"
-    direction == DebtDirection.I_OWE -> "Ich schulde ${person.orEmpty().ifBlank { "jemandem" }}"
-    else -> "${person.orEmpty().ifBlank { "Jemand" }} schuldet mir"
+    system != null -> stringResource(R.string.pot_subtitle_budget_debt)
+    kind == PotKind.SAVINGS -> stringResource(R.string.pot_subtitle_savings)
+    direction == DebtDirection.I_OWE -> person.orEmpty().let {
+        if (it.isBlank()) stringResource(R.string.pot_subtitle_i_owe_someone) else stringResource(R.string.pot_subtitle_i_owe, localized(it))
+    }
+    else -> person.orEmpty().let {
+        if (it.isBlank()) stringResource(R.string.pot_subtitle_someone_owes_me) else stringResource(R.string.pot_subtitle_owes_me, it)
+    }
 }

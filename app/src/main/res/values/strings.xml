@@ -1,0 +1,616 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Source language (English). Translations: values-de/strings.xml, values-fr/strings.xml.
+    Edited through Weblate (see README); keep keys stable, only add or change texts.
+-->
+<resources>
+    <!-- Used everywhere -->
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_save">Save</string>
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_add">Add</string>
+    <string name="common_none">None</string>
+    <string name="common_amount">Amount</string>
+    <string name="common_title">Title</string>
+    <string name="common_title_optional">Title (optional)</string>
+    <string name="common_note_optional">Note (optional)</string>
+    <string name="common_date">Date</string>
+    <string name="common_account">Account</string>
+    <string name="common_planned">planned</string>
+
+    <!-- Names the app ships. Stored names matching any translation are shown in the current language. -->
+    <string name="builtin_type_fixed">Fixed costs</string>
+    <string name="builtin_type_budget">Budget</string>
+    <string name="builtin_type_special">Special expenses</string>
+    <string name="builtin_type_invest">Investing</string>
+    <string name="builtin_cat_housing">Housing</string>
+    <string name="builtin_cat_groceries">Groceries</string>
+    <string name="builtin_cat_mobility">Car &amp; transport</string>
+    <string name="builtin_cat_insurance">Insurance</string>
+    <string name="builtin_cat_subscriptions">Subscriptions &amp; contracts</string>
+    <string name="builtin_cat_leisure">Leisure</string>
+    <string name="builtin_cat_health">Health</string>
+    <string name="builtin_cat_holiday">Holidays</string>
+    <string name="builtin_cat_other">Other</string>
+    <string name="builtin_account_main">Current account</string>
+    <string name="builtin_pot_budget_debt">Budget overdraft</string>
+    <string name="builtin_pot_budget_debt_note">Kept automatically: when a month goes over the budget, the excess shows up here. Unused budget in the following months pays it back.</string>
+    <string name="builtin_title_adjustment">Balance adjustment</string>
+    <string name="builtin_title_initial">Opening balance</string>
+    <string name="builtin_title_pot_corrected">Balance corrected</string>
+
+    <!-- Bookings the app keeps itself; %s = month, e.g. "December 2026" -->
+    <string name="auto_budget_over">Budget exceeded in %s</string>
+    <string name="auto_budget_repaid">Paid back with remaining budget, %s</string>
+
+    <!-- Intervals, kinds of bookings, pot actions -->
+    <string name="interval_monthly">Monthly</string>
+    <string name="interval_quarterly">Quarterly</string>
+    <string name="interval_half_yearly">Half-yearly</string>
+    <string name="interval_yearly">Yearly</string>
+    <string name="kind_income">Income</string>
+    <string name="kind_expense">Expense</string>
+    <string name="kind_to_pot">Into pot</string>
+    <string name="kind_from_pot">From pot</string>
+    <string name="kind_adjustment">Balance adjustment</string>
+    <string name="kind_pot_adjustment">Pot correction</string>
+    <string name="kind_transfer">Transfer</string>
+    <string name="pot_action_deposit">Deposit</string>
+    <string name="pot_action_withdraw">Withdraw</string>
+    <string name="pot_action_correct_savings">Correction / interest</string>
+    <string name="pot_action_borrowed">Money borrowed</string>
+    <string name="pot_action_repaid">Paid back</string>
+    <string name="pot_action_correct_debt">Correct debt</string>
+    <string name="pot_action_lent">Money lent</string>
+    <string name="pot_action_received">Repayment received</string>
+    <string name="pot_action_correct_claim">Correct claim</string>
+    <string name="pot_subtitle_budget_debt">Overdrawn budget</string>
+    <string name="pot_subtitle_savings">Savings pot</string>
+    <string name="pot_subtitle_i_owe">I owe %s</string>
+    <string name="pot_subtitle_i_owe_someone">I owe someone</string>
+    <string name="pot_subtitle_owes_me">%s owes me</string>
+    <string name="pot_subtitle_someone_owes_me">Someone owes me</string>
+
+    <!-- Updater; %1$d / %2$d = bytes, %d = installer status code -->
+    <string name="update_incomplete">Download incomplete (%1$d of %2$d bytes)</string>
+    <string name="update_save_failed">Could not save the download</string>
+    <string name="update_install_failed">Installation failed (%d)</string>
+
+    <!-- ===== analytics ===== -->
+    <!-- Insights screen -->
+    <string name="analytics_title">Insights</string>
+    <string name="analytics_include_planned">Include planned standing orders</string>
+    <!-- %1$d = number of bookings, %2$s = formatted amounts, e.g. "+1,200.00 € / −300.00 €" -->
+    <plurals name="analytics_planned_pending">
+        <item quantity="one">%1$d booking not yet due: %2$s</item>
+        <item quantity="other">%1$d bookings not yet due: %2$s</item>
+    </plurals>
+    <string name="analytics_booked_only">Only amounts already booked</string>
+    <string name="analytics_income">Income</string>
+    <string name="analytics_income_month">Income this month</string>
+    <string name="analytics_income_regular">Of which regular</string>
+    <string name="analytics_income_other">Of which other</string>
+    <string name="analytics_expenses">Expenses</string>
+    <string name="analytics_expenses_month">Expenses this month</string>
+    <!-- %s = expense type name, or analytics_no_type_lower -->
+    <string name="analytics_of_which">Of which %s</string>
+    <string name="analytics_no_type_lower">no type</string>
+    <string name="analytics_saving_investing">Saving &amp; investing</string>
+    <string name="analytics_saved_net">Saved (net)</string>
+    <string name="analytics_to_pots">Into pots</string>
+    <string name="analytics_from_pots">From pots</string>
+    <string name="analytics_saving_hint">Saving is neither income nor expense – the money stays yours.</string>
+    <string name="analytics_result">Result</string>
+    <string name="analytics_saved">Saved</string>
+    <string name="analytics_left_over">Left over</string>
+    <string name="analytics_monthly_budget">Monthly budget</string>
+    <string name="analytics_budget">Budget</string>
+    <string name="analytics_budget_used">Used</string>
+    <string name="analytics_budget_over">Overspent</string>
+    <string name="analytics_budget_available">Still available</string>
+    <!-- %s = period, a month ("December 2026") or a year ("2026") -->
+    <string name="analytics_money_flow_title">Money flow %s</string>
+    <string name="analytics_share_money_flow">Share money flow</string>
+    <string name="analytics_share_as_image">Share as image</string>
+    <string name="analytics_period_month">Month</string>
+    <string name="analytics_period_year">Year</string>
+    <string name="analytics_categories">Categories</string>
+    <string name="analytics_no_bookings_period">No bookings in this period.</string>
+    <string name="analytics_expenses_by_category">Expenses by category</string>
+    <string name="analytics_no_expenses_month">No expenses this month.</string>
+    <string name="analytics_no_category">No category</string>
+    <string name="analytics_no_type">No type</string>
+    <string name="analytics_last_6_months">Last 6 months</string>
+    <string name="analytics_last_6_months_hint">Excluding saving, investing and balance adjustments.</string>
+
+    <!-- Money flow chart nodes -->
+    <string name="analytics_sankey_other_income">Other income</string>
+    <string name="analytics_sankey_from_account">From the account</string>
+    <string name="analytics_sankey_total">Total</string>
+    <string name="analytics_sankey_saving">Saving &amp; pots</string>
+
+    <!-- Shared input components -->
+    <string name="analytics_invalid_amount">Invalid amount</string>
+    <string name="analytics_pick_date">Pick a date</string>
+    <string name="analytics_previous_year">Previous year</string>
+    <string name="analytics_previous_month">Previous month</string>
+    <string name="analytics_next_month">Next month</string>
+    <string name="analytics_next_year">Next year</string>
+
+    <!-- App updates and changelog -->
+    <string name="analytics_update_whats_new">What\'s new?</string>
+    <!-- %s = version, e.g. "2.7.0" -->
+    <string name="analytics_update_new_in">New in %s</string>
+    <string name="analytics_update_install">Update</string>
+    <string name="analytics_update_retry">Retry</string>
+    <string name="analytics_update_idle">Check for updates</string>
+    <string name="analytics_update_checking">Checking for updates …</string>
+    <string name="analytics_update_up_to_date">EzPlanner is up to date</string>
+    <!-- %s = version, e.g. "2.7.0" -->
+    <string name="analytics_update_available">EzPlanner %s is available</string>
+    <!-- %d = download progress in percent -->
+    <string name="analytics_update_downloading_progress">Downloading update … %d %%</string>
+    <string name="analytics_update_downloading">Downloading update …</string>
+    <string name="analytics_update_installing">Confirm the installation …</string>
+    <!-- %s = error message -->
+    <string name="analytics_update_failed">Update failed: %s</string>
+    <string name="analytics_changelog_empty">No entries.</string>
+    <!-- %s = version, e.g. "2.7.0" -->
+    <string name="analytics_changelog_version">Version %s</string>
+
+    <!-- ===== booking ===== -->
+    <!-- Book tab -->
+    <string name="booking_tab_title">Add</string>
+    <string name="booking_action_expense">Record expense</string>
+    <string name="booking_action_expense_sub">One-time expense: budget, fixed costs or special expense</string>
+    <string name="booking_action_income">Record income</string>
+    <string name="booking_action_income_sub">Salary, refund, gift …</string>
+    <string name="booking_action_pots">Saving &amp; pots</string>
+    <string name="booking_action_pots_sub">Save, withdraw, money lent or paid back</string>
+    <string name="booking_action_transfer_sub">Move money between your accounts</string>
+    <string name="booking_action_order">Set up standing order</string>
+    <string name="booking_action_order_sub">Monthly, quarterly, half-yearly or yearly</string>
+    <string name="booking_set_balance">Set balance</string>
+    <string name="booking_action_balance_sub_multi">Enter the real balance of an account – the difference is booked as an adjustment</string>
+    <!-- %s = current balance, formatted amount -->
+    <string name="booking_action_balance_sub">Currently %s – the difference is booked as an adjustment</string>
+    <string name="booking_action_settings">Budget &amp; settings</string>
+    <string name="booking_action_settings_sub">Monthly budget, warning, expense types, categories, backup</string>
+
+    <!-- Set balance dialog -->
+    <!-- %s = balance the app knows, formatted amount -->
+    <string name="booking_balance_in_app">Currently in the app: %s</string>
+    <string name="booking_balance_actual">Actual balance</string>
+    <string name="booking_balance_date">As of</string>
+    <!-- %s = signed difference, formatted amount -->
+    <string name="booking_balance_difference">Adjustment: %s</string>
+    <string name="booking_balance_apply">Apply</string>
+
+    <!-- Kind selector and its fields -->
+    <string name="booking_group_income_short">Income</string>
+    <string name="booking_group_saving">Saving</string>
+    <string name="booking_group_transfer_short">Transfer</string>
+    <string name="booking_expense_type">Expense type</string>
+    <string name="booking_type_hint_saving">Counts as saving, not as an expense.</string>
+    <string name="booking_type_hint_budget">Deducted from the monthly budget.</string>
+    <string name="booking_type_hint_no_budget">Does not count toward the monthly budget.</string>
+    <string name="booking_category_optional">Category (optional)</string>
+    <string name="booking_income_type">Type of income</string>
+    <string name="booking_income_regular">Regular (e.g. salary)</string>
+    <string name="booking_income_other">Other</string>
+    <string name="booking_no_pot_hint">No savings pot yet – create one (e.g. emergency fund), then continue here.</string>
+    <string name="booking_create_pot">Create savings pot</string>
+    <string name="booking_pot">Pot</string>
+    <string name="booking_error_choose_pot">Please choose a pot</string>
+    <string name="booking_pot_action">Action</string>
+    <string name="booking_pot_hint_deposit">Money leaves the account.</string>
+    <string name="booking_pot_hint_withdraw">Money goes into the account.</string>
+    <string name="booking_pot_hint_adjust">Only changes the pot, not the account. Negative amounts reduce the pot.</string>
+    <string name="booking_transfer_from">From</string>
+    <string name="booking_transfer_to">To</string>
+    <string name="booking_transfer_hint">Money only changes account – counts neither as income nor as an expense.</string>
+
+    <!-- Booking form -->
+    <string name="booking_edit_title">Edit booking</string>
+    <string name="booking_new_title">New booking</string>
+    <!-- Default title of a transfer; %1$s = source account, %2$s = target account -->
+    <string name="booking_default_title_transfer">Transfer %1$s → %2$s</string>
+    <!-- Default title of a pot booking; %1$s = pot name, %2$s = action, e.g. "Deposit" -->
+    <string name="booking_default_title_pot">%1$s: %2$s</string>
+    <string name="booking_negative_hint">Negative for a deduction</string>
+    <!-- %s = date -->
+    <string name="booking_planned_hint">Planned: counts toward the balance only from %s.</string>
+    <string name="booking_submit">Add</string>
+    <!-- %1$s = standing order title, %2$s = due date -->
+    <string name="booking_from_order">From standing order “%1$s” (due %2$s). Changes only apply to this booking.</string>
+    <string name="booking_delete_title">Delete booking?</string>
+    <!-- %1$s = booking title, %2$s = formatted amount -->
+    <string name="booking_delete_text">“%1$s” for %2$s will be deleted. The balance and pots are adjusted accordingly.</string>
+    <!-- Transfer between currencies; %s = target account -->
+    <string name="booking_received">Credited to %s</string>
+    <!-- %s = converted amount -->
+    <string name="booking_received_hint">Leave empty to use the day\'s rate, about %s</string>
+
+    <!-- ===== orders ===== -->
+    <!-- Recurring tab -->
+    <string name="orders_title">Recurring</string>
+    <string name="orders_fab">Standing order</string>
+    <string name="orders_empty">No standing orders yet. Add your salary, rent and insurance, for example.</string>
+    <string name="orders_per_month_title">Standing orders per month</string>
+    <string name="orders_expenses">Expenses</string>
+    <!-- %s = name of an expense type -->
+    <string name="orders_of_which">Of which %s</string>
+    <string name="orders_saving">Saving</string>
+    <string name="orders_left_over">Left over</string>
+    <string name="orders_sort_label">Sort:</string>
+    <string name="orders_sort_name">Name</string>
+    <string name="orders_section_no_type">Expenses without type</string>
+    <string name="orders_section_saving">Saving &amp; pots</string>
+    <string name="orders_section_transfers">Transfers</string>
+    <string name="orders_section_stopped">Paused / ended</string>
+    <!-- %s = formatted amount -->
+    <string name="orders_per_month">%s / month</string>
+    <!-- %s = formatted amount -->
+    <string name="orders_approx_per_month">≈ %s / month</string>
+    <string name="orders_status_paused">paused</string>
+    <string name="orders_status_ended">ended</string>
+    <!-- %s = date of the next run -->
+    <string name="orders_status_next">next: %s</string>
+    <string name="orders_planned_title">Planned one-time bookings</string>
+    <string name="orders_planned_empty">One-time bookings with a future date show up here, e.g. a special expense for the garage next month.</string>
+    <string name="orders_planned_add">Plan a one-time booking</string>
+
+    <!-- Order editor -->
+    <!-- %s = person or name of the debt; default title of a repayment order -->
+    <string name="orders_installment_title">Installment %s</string>
+    <string name="orders_edit_title">Edit standing order</string>
+    <string name="orders_create_title">Set up standing order</string>
+    <string name="orders_pause">Pause</string>
+    <string name="orders_resume">Resume</string>
+    <string name="orders_paused_hint">This standing order is paused.</string>
+    <string name="orders_due">Due</string>
+    <string name="orders_first_run">First run</string>
+    <string name="orders_end_date">End date</string>
+    <string name="orders_last_run_latest">Last run no later than</string>
+    <string name="orders_end_before_start">End date is before the first run</string>
+    <string name="orders_already_booked">Already booked</string>
+    <!-- %1$s = date, %2$s = formatted amount -->
+    <string name="orders_last_booking">Last booking: %1$s · %2$s</string>
+    <string name="orders_adjust_last">Change this booking too</string>
+    <string name="orders_changes_future_only">Changes only apply to future dates.</string>
+    <!-- %s = date of the last booking -->
+    <string name="orders_changes_rebook">The booking from %s is removed and booked on the new date – right away if that date has already been reached.</string>
+    <string name="orders_changes_apply_last">Amount, title and kind are changed in this booking too.</string>
+    <string name="orders_delete_title">Delete standing order?</string>
+    <!-- %s = title of the standing order -->
+    <string name="orders_delete_text">“%s” will no longer run. Entries already booked stay in the history.</string>
+    <string name="orders_execution">Execution</string>
+    <string name="orders_execution_hint">Bookings are made on the due date from midnight – regardless of the time the order was created.</string>
+    <!-- %s = pot action, e.g. "Deposit" -->
+    <string name="orders_operation">Action: %s</string>
+    <string name="orders_ends_when_settled">Ends automatically once the debt is paid off – the last installment is reduced to the remaining amount.</string>
+    <string name="orders_booked_today">Will be booked today.</string>
+    <!-- %1$d = number of dates, %2$s = date of the first one -->
+    <plurals name="orders_catch_up">
+        <item quantity="one">%1$d date since %2$s is booked right away.</item>
+        <item quantity="other">%1$d dates since %2$s are booked right away.</item>
+    </plurals>
+    <!-- %s = comma-separated dates -->
+    <string name="orders_next_dates">Next dates: %s</string>
+    <string name="orders_no_more_dates">No further dates.</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_expenses">Expenses</string>
+    <string name="history_filter_saving">Saving &amp; investing</string>
+    <string name="history_filter_adjustments">Adjustments</string>
+    <string name="history_filter_transfers">Transfers</string>
+    <string name="history_all_accounts">All accounts</string>
+    <!-- %s = formatted amount -->
+    <string name="history_in">In: %s</string>
+    <!-- %s = formatted amount -->
+    <string name="history_out">Out: %s</string>
+    <!-- %d = number of entries -->
+    <plurals name="history_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <string name="history_empty">No bookings this month.</string>
+    <!-- %s = title of the deleted booking -->
+    <string name="history_deleted">“%s” deleted</string>
+    <string name="history_undo">Undo</string>
+    <string name="history_income_other">Other income</string>
+    <string name="history_standing_order">Standing order</string>
+
+    <!-- ===== overview ===== -->
+    <!-- Bottom navigation -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_book">Add</string>
+    <string name="nav_analytics">Insights</string>
+    <string name="nav_history">History</string>
+    <string name="nav_orders">Recurring</string>
+
+    <!-- Overview screen -->
+    <string name="overview_title">Overview</string>
+    <string name="overview_customize">Customize overview</string>
+    <string name="overview_settings">Settings</string>
+    <string name="overview_fab_expense">Expense</string>
+    <string name="overview_savings_title">Savings pots</string>
+    <string name="overview_savings_add">Add savings pot</string>
+    <string name="overview_debts_title">Debts</string>
+    <string name="overview_debts_add">Add debt</string>
+    <!-- %d = number of archived pots -->
+    <string name="overview_archived_pots">Archived pots (%d)</string>
+    <string name="overview_balance">Balance</string>
+    <string name="overview_accounts">Accounts</string>
+    <string name="overview_total">Total</string>
+    <!-- %s = month name, e.g. "December" -->
+    <string name="overview_projected">Expected at the end of %s</string>
+    <string name="overview_projected_hint">incl. planned entries and standing orders up to the end of the month</string>
+    <string name="overview_tap_correct_single">Tap to correct the balance</string>
+    <string name="overview_tap_correct_multi">Tap an account to correct its balance</string>
+    <!-- %s = month name, e.g. "December" -->
+    <string name="overview_budget_title">Monthly budget %s</string>
+    <string name="overview_budget_none">No monthly budget set yet. Expenses of type “Budget” are deducted from it.</string>
+    <string name="overview_budget_set">Set budget</string>
+    <string name="overview_budget_over">over budget – noted as debt</string>
+    <string name="overview_budget_available">still available</string>
+    <string name="overview_budget_used">Spent</string>
+    <string name="overview_budget_carried">Outstanding from previous months</string>
+    <string name="overview_budget_amount">Budget</string>
+    <!-- %d = percentage of the budget already spent -->
+    <string name="overview_budget_warning">Warning: %d %% of the budget is spent.</string>
+
+    <!-- Pot row (overview and pot detail) -->
+    <!-- %s = pot subtitle, e.g. "Someone owes me" -->
+    <string name="pots_settled">%s · settled</string>
+    <string name="pots_goal_reached">"Goal reached · "</string>
+    <!-- %1$d = percentage reached, %2$s = savings goal amount -->
+    <string name="pots_goal_progress">%1$d %% of %2$s</string>
+
+    <!-- Pot detail screen -->
+    <string name="pots_title_fallback">Pot</string>
+    <string name="pots_restore">Restore</string>
+    <string name="pots_archive">Archive</string>
+    <string name="pots_archived">Archived</string>
+    <string name="pots_no_account">no account</string>
+    <!-- %s = action, e.g. "Correction / interest" -->
+    <string name="pots_adjust_without_account">%s (no account)</string>
+    <string name="pots_order_setup_debt">Set up standing order (e.g. monthly instalment)</string>
+    <string name="pots_order_setup_savings">Set up standing order (e.g. save monthly)</string>
+    <string name="pots_orders_title">Standing orders</string>
+    <!-- %s = date of the next due booking -->
+    <string name="pots_next_due">next: %s</string>
+    <string name="pots_paused">paused/ended</string>
+    <string name="pots_history">History</string>
+    <string name="pots_history_empty">No activity yet.</string>
+    <string name="pots_archive_confirm_title">Archive pot?</string>
+    <!-- %s = pot name -->
+    <string name="pots_archive_confirm_text">“%s” disappears from the overview and moves to “Archived pots”. Bookings and balance are kept, and you can restore it at any time.</string>
+    <string name="pots_delete_confirm_title">Delete pot?</string>
+    <!-- %1$s = pot name, %2$d = number of bookings -->
+    <plurals name="pots_delete_confirm_text">
+        <item quantity="one">“%1$s” will be deleted along with %2$d booking and related standing orders. This also changes the balance. To tidy up without losing data, archive it instead.</item>
+        <item quantity="other">“%1$s” will be deleted along with all %2$d bookings and related standing orders. This also changes the balance. To tidy up without losing data, archive it instead.</item>
+    </plurals>
+    <string name="pots_delete_confirm_button">Delete permanently</string>
+
+    <!-- Pot edit screen -->
+    <string name="pots_edit_title">Edit pot</string>
+    <string name="pots_new_debt">New debt</string>
+    <string name="pots_new_savings">New savings pot</string>
+    <string name="pots_kind">Type</string>
+    <string name="pots_kind_debt">Debt</string>
+    <string name="pots_direction">Direction</string>
+    <string name="pots_person">Person</string>
+    <string name="pots_name_debt">Label (optional, e.g. “Concert tickets”)</string>
+    <string name="pots_name_savings">Name (e.g. Emergency fund)</string>
+    <string name="pots_goal_optional">Savings goal (optional)</string>
+    <string name="pots_archive_on_goal">Archive when the goal is reached</string>
+    <string name="pots_archive_on_goal_on">The pot moves to the archive once the goal is reached – money and history are kept.</string>
+    <string name="pots_archive_on_goal_off">Off: the pot stays in the overview and shows “Goal reached”.</string>
+    <string name="pots_current_debt">Amount currently owed</string>
+    <string name="pots_current_balance">Current balance</string>
+    <string name="pots_current_debt_optional">Amount currently owed (optional)</string>
+    <string name="pots_current_balance_optional">Current balance (optional)</string>
+    <string name="pots_balance_hint_unchanged">Only changes the pot – no income, no expense, the account stays the same.</string>
+    <!-- %s = signed correction amount -->
+    <string name="pots_balance_hint_correction">Correction in the pot only: %s</string>
+    <string name="pots_initial_hint">Recorded in the pot only, the account stays unchanged.</string>
+    <string name="pots_debt_hint">Afterwards, book lending and repayments directly in the pot – that keeps the history.</string>
+
+    <!-- ===== region ===== -->
+    <string name="region_title">Language &amp; region</string>
+    <string name="region_subtitle">Language, date and number format, currencies</string>
+    <string name="region_language">Language</string>
+    <string name="region_language_system">Like the system</string>
+    <string name="region_language_hint">Names the app ships (expense types, categories, the current account) follow the language as long as you have not renamed them.</string>
+    <string name="region_date_format">Date format</string>
+    <!-- %s = example in the automatic format, e.g. "31.12.2026" -->
+    <string name="region_auto">Automatic (%s)</string>
+    <string name="region_time_hint">Automatic follows the language. The app works with days only, so there is no time format.</string>
+    <string name="region_number_format">Number format</string>
+    <string name="region_base_currency">Main currency</string>
+    <string name="region_base_currency_hint">Budget, pots, insights and the total balance are in this currency. Accounts in other currencies are converted. Nothing is converted when you change it, so choose it at the start.</string>
+    <string name="region_rates">Exchange rates</string>
+    <string name="region_rates_none">No exchange rates loaded yet.</string>
+    <!-- %s = date -->
+    <string name="region_rates_from">Reference rates of the European Central Bank from %s.</string>
+    <!-- %s = currency codes, e.g. "USD, CHF" -->
+    <string name="region_rates_missing">No rate yet for %s: amounts are not converted until one is loaded.</string>
+    <string name="region_rates_update">Update now</string>
+    <string name="region_rates_updated">Exchange rates updated</string>
+    <string name="region_rates_failed">Could not load exchange rates. Please check the internet connection.</string>
+    <string name="region_rates_hint">Loaded once a day, only when an account uses another currency. Each booking is converted at the rate of its day, account balances at today\'s rate.</string>
+    <string name="region_account_currency">Currency</string>
+    <string name="region_account_currency_locked">Fixed, the account already has bookings</string>
+
+    <!-- ===== settings ===== -->
+    <!-- Settings: start page and sections -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_budget">Monthly budget</string>
+    <string name="settings_section_budget_subtitle">Budget, warning, overdraft as a debt</string>
+    <string name="settings_accounts">Accounts</string>
+    <string name="settings_section_accounts_subtitle">Current account, savings account, holiday account …</string>
+    <string name="settings_section_types">Expense types &amp; categories</string>
+    <string name="settings_section_types_subtitle">What counts toward the budget or as saving, colors</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_appearance_subtitle">Light, dark, Material You, your own colors</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_section_backup_subtitle">Back up, restore, CSV export</string>
+    <string name="settings_section_about">App</string>
+    <string name="settings_section_about_subtitle">Version, updates, changes</string>
+
+    <!-- Customize overview -->
+    <string name="settings_arrange_title">Customize overview</string>
+    <string name="settings_arrange_subtitle">Blocks and the order of pots, types, categories</string>
+    <string name="settings_arrange_blocks">Overview blocks</string>
+    <string name="settings_arrange_blocks_hint">Move with the arrows, show or hide with the eye.</string>
+    <string name="settings_arrange_show">Show</string>
+    <string name="settings_arrange_hide">Hide</string>
+    <string name="settings_arrange_move_up">Move up</string>
+    <string name="settings_arrange_move_down">Move down</string>
+    <string name="settings_block_accounts">Balance / accounts</string>
+    <string name="settings_block_budget">Monthly budget</string>
+    <string name="settings_block_savings">Savings pots</string>
+    <string name="settings_block_debts">Debts</string>
+
+    <!-- Budget -->
+    <string name="settings_budget_hint">Only expenses whose type counts as “Budget” are taken off the budget. Fixed costs and special expenses (car repairs, holidays …) are left out.</string>
+    <string name="settings_budget_per_month">Budget per month</string>
+    <!-- %d = percentage, e.g. 80 -->
+    <string name="settings_budget_warn">Warn when %d %% is used</string>
+    <string name="settings_budget_save">Save budget</string>
+    <string name="settings_budget_saved">Budget saved</string>
+    <string name="settings_budget_over">Overdrawn budget</string>
+    <string name="settings_budget_debt_switch">Keep as a debt</string>
+    <string name="settings_budget_debt_hint">If you go over the budget, the app automatically creates the debt “Budget overdraft”. The following month you have that much less available, and whatever budget you don’t need pays the debt back. Your account is not changed.</string>
+
+    <!-- Accounts -->
+    <string name="settings_account_add">Add account</string>
+    <!-- %s = formatted balance -->
+    <string name="settings_account_balance_archived">%s · archived</string>
+    <string name="settings_rename">Rename</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_accounts_hint">With several accounts (e.g. a savings or holiday account) you get an account choice in bookings and standing orders and can transfer money between accounts. With only one account everything stays as usual.</string>
+    <string name="settings_account_new">New account</string>
+    <string name="settings_account_rename">Rename account</string>
+    <!-- %s = account name -->
+    <string name="settings_account_remove_title">Remove “%s”?</string>
+    <string name="settings_account_remove_text">An account without bookings is deleted. If it already has bookings or standing orders, it is archived: it no longer appears in the selection, and its bookings are kept.</string>
+    <string name="settings_account_deleted">Account deleted</string>
+    <string name="settings_account_archived">Account archived – it still has bookings</string>
+
+    <!-- Expense types and categories -->
+    <string name="settings_expense_types">Expense types</string>
+    <string name="settings_type_add">Add expense type</string>
+    <string name="settings_type_counts_saving">counts as saving</string>
+    <string name="settings_type_counts_budget">counts toward the budget</string>
+    <string name="settings_type_counts_not">doesn’t count toward the budget</string>
+    <string name="settings_chip_budget">Budget</string>
+    <string name="settings_chip_saving">Saving</string>
+    <string name="settings_categories">Categories</string>
+    <string name="settings_category_add">Add category</string>
+    <string name="settings_order_hint">Change the order under Settings → Customize overview.</string>
+    <string name="settings_type_new">New expense type</string>
+    <string name="settings_type_edit">Edit expense type</string>
+    <string name="settings_category_new">New category</string>
+    <string name="settings_category_edit">Edit category</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_type_delete_title">Delete expense type?</string>
+    <!-- %1$s = deleted type, %2$s = type the bookings move to -->
+    <string name="settings_type_delete_text">Bookings and standing orders with “%1$s” are moved to “%2$s”.</string>
+    <string name="settings_category_delete_title">Delete category?</string>
+    <!-- %s = category name -->
+    <string name="settings_category_delete_text">Bookings with “%s” keep their amount but no longer have a category.</string>
+
+    <!-- Appearance -->
+    <string name="settings_mode">Mode</string>
+    <string name="settings_mode_system">System</string>
+    <string name="settings_mode_light">Light</string>
+    <string name="settings_mode_dark">Dark</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_material_you_hint">Uses the colors of your wallpaper. When off, your own colors below apply.</string>
+    <string name="settings_material_you_unavailable">Material You needs Android 12 or later.</string>
+    <string name="settings_background_dark">Dark background</string>
+    <string name="settings_background_light">Light background</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_accent_hint">For buttons, selections and highlights.</string>
+    <string name="settings_text_color">Text color</string>
+    <string name="settings_text_color_auto">Automatic: matches the background.</string>
+    <string name="settings_text_color_unreadable">Hard to read on this background – a matching text color is used automatically.</string>
+    <string name="settings_text_color_custom">Custom text color active.</string>
+    <!-- Label of the "automatic" color swatch, a single letter -->
+    <string name="settings_swatch_auto">A</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_black">Black</string>
+    <string name="settings_theme_night_blue">Night blue</string>
+    <string name="settings_theme_forest_green">Forest green</string>
+    <string name="settings_theme_plum">Plum</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_sand">Sand</string>
+    <string name="settings_theme_mint">Mint</string>
+    <string name="settings_theme_sky">Sky</string>
+
+    <!-- Backup -->
+    <string name="settings_backup_hint">All data is stored only on this device. Back it up regularly, e.g. to your Nextcloud.</string>
+    <string name="settings_backup_export">Export backup</string>
+    <string name="settings_backup_import">Import backup</string>
+    <string name="settings_csv_export">Export bookings as CSV</string>
+    <string name="settings_backup_saved">Backup saved</string>
+    <!-- %s = error message -->
+    <string name="settings_backup_failed">Backup failed: %s</string>
+    <string name="settings_csv_exported">CSV exported</string>
+    <!-- %s = error message -->
+    <string name="settings_export_failed">Export failed: %s</string>
+    <string name="settings_import_failed_plain">Import failed</string>
+    <!-- %s = error message -->
+    <string name="settings_import_failed">Import failed: %s</string>
+    <string name="settings_backup_imported">Backup imported</string>
+    <string name="settings_file_open_failed">The file could not be opened</string>
+    <string name="settings_import_title">Import backup?</string>
+    <!-- %1$s = "12 bookings", %2$s = "3 pots", %3$s = "5 standing orders" -->
+    <string name="settings_import_text">All current data will be replaced by the backup with %1$s, %2$s and %3$s. This cannot be undone.</string>
+    <plurals name="settings_import_bookings">
+        <item quantity="one">%d booking</item>
+        <item quantity="other">%d bookings</item>
+    </plurals>
+    <plurals name="settings_import_pots">
+        <item quantity="one">%d pot</item>
+        <item quantity="other">%d pots</item>
+    </plurals>
+    <plurals name="settings_import_standing_orders">
+        <item quantity="one">%d standing order</item>
+        <item quantity="other">%d standing orders</item>
+    </plurals>
+    <string name="settings_import_replace">Replace</string>
+    <string name="settings_backup_error_invalid">The file is not a valid EzPlanner backup.</string>
+    <string name="settings_backup_error_foreign">The file is not an EzPlanner backup.</string>
+    <string name="settings_backup_error_newer">The backup comes from a newer app version.</string>
+    <!-- %s = technical detail of what is damaged -->
+    <string name="settings_backup_error_damaged">The backup is damaged: %s</string>
+
+    <!-- About -->
+    <string name="settings_app_version">App version</string>
+    <string name="settings_update_now">Update</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_changes">Changes</string>
+
+    <!-- CSV export: column headers (Date, Account, Title, Amount come from common_*) and values -->
+    <string name="settings_csv_kind">Kind</string>
+    <string name="settings_csv_account_effect">Effect on account</string>
+    <string name="settings_csv_expense_type">Expense type</string>
+    <string name="settings_csv_category">Category</string>
+    <string name="settings_csv_income_type">Income type</string>
+    <string name="settings_csv_pot">Pot</string>
+    <string name="settings_csv_standing_order">Standing order</string>
+    <string name="settings_csv_note">Note</string>
+    <string name="settings_csv_income_regular">Regular</string>
+    <string name="settings_csv_income_other">Other</string>
+    <string name="settings_csv_yes">yes</string>
+</resources>

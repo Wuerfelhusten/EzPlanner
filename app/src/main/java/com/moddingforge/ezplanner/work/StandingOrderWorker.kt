@@ -17,6 +17,7 @@ class StandingOrderWorker(context: Context, params: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val repo = (applicationContext as EzPlannerApp).repository
         repo.runDueStandingOrders()
+        repo.updateRates()
         return Result.success()
     }
 

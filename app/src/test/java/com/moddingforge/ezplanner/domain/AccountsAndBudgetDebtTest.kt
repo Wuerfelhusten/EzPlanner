@@ -41,7 +41,10 @@ class AccountsAndBudgetDebtTest {
         assertEquals(200000L, s.incomeTotal)
         assertEquals(30000L, s.expensesTotal)
         assertEquals(0L, s.savedNet)
-        assertTrue(SankeyBuilder.build(all, DefaultData.expenseTypes, emptyList(), false).nodes.none { it.label.contains("Umbuchung") })
+        // No node for the transfer: only income, total, the expense type and the rest.
+        val sankey = SankeyBuilder.build(all, DefaultData.expenseTypes, emptyList(), false)
+        assertEquals(setOf("in:regular", "total", "type:${DefaultData.TYPE_SPECIAL}", "rest"), sankey.nodes.map { it.key }.toSet())
+        assertTrue(sankey.nodes.none { it.label?.contains("Umbuchung") == true })
     }
 
     @Test

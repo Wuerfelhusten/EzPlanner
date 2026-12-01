@@ -30,6 +30,7 @@ object BudgetDebt {
         budgetCents: Long,
         since: YearMonth,
         today: LocalDate,
+        fx: Fx = Fx.current,
     ): List<Entry> {
         if (budgetCents <= 0) return emptyList()
         val budgetTypes = types.filter { it.countsTowardBudget }.map { it.id }.toSet()
@@ -38,7 +39,7 @@ object BudgetDebt {
         var debt = 0L
         var month = since
         while (!month.isAfter(current)) {
-            val used = used(all, budgetTypes, month, today)
+            val used = used(all, budgetTypes, month, today, fx)
             val over = (used - budgetCents).coerceAtLeast(0)
             if (over > 0) {
                 result += Entry("$DEBT_PREFIX$month", minOf(today, month.atEndOfMonth()), over, "Budget überzogen ${label(month)}")
@@ -62,10 +63,10 @@ object BudgetDebt {
         all.filter { isAuto(it) && YearMonth.parse(it.autoKey!!.substringAfter(':')).isBefore(month) }
             .sumOf { it.amountCents }
 
-    private fun used(all: List<TransactionEntity>, budgetTypes: Set<Long>, month: YearMonth, today: LocalDate) =
+    private fun used(all: List<TransactionEntity>, budgetTypes: Set<Long>, month: YearMonth, today: LocalDate, fx: Fx) =
         all.filter {
             it.kind == TxKind.EXPENSE && it.expenseTypeId in budgetTypes && YearMonth.from(it.date) == month && !it.date.isAfter(today)
-        }.sumOf { it.amountCents }
+        }.sumOf { fx.toBase(it) }
 
     private fun label(m: YearMonth) = m.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.GERMANY) + " " + m.year
 }

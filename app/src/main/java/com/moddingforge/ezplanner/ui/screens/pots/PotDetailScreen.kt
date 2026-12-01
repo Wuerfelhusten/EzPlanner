@@ -29,9 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
@@ -45,6 +48,8 @@ import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.EmptyHint
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.formatDate
+import com.moddingforge.ezplanner.ui.i18n.displayTitle
+import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
 import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.ui.screens.overview.PotRow
@@ -63,25 +68,26 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     var confirmArchive by remember { mutableStateOf(false) }
 
     val p = pot ?: run {
-        Scaffold(topBar = { BackTopBar("Topf", { nav.popBackStack() }) }) { Column(Modifier.padding(it)) {} }
+        Scaffold(topBar = { BackTopBar(stringResource(R.string.pots_title_fallback), { nav.popBackStack() }) }) { Column(Modifier.padding(it)) {} }
         return
     }
     val today = java.time.LocalDate.now()
     val balance = history.filter { !it.date.isAfter(today) }.sumOf { Ledger.potDelta(it, p) }
     // Kept by the app (budget debt): no manual bookings.
     val managed = p.system != null
+    val potName = localized(p.name)
 
     Scaffold(
         topBar = {
-            BackTopBar(p.name, { nav.popBackStack() }) {
-                if (!managed) IconButton(onClick = { nav.navigate(Routes.editPot(p.id)) }) { Icon(Icons.Default.Edit, "Bearbeiten") }
+            BackTopBar(potName, { nav.popBackStack() }) {
+                if (!managed) IconButton(onClick = { nav.navigate(Routes.editPot(p.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.common_edit)) }
                 IconButton(onClick = {
                     // Archiving hides the pot from the overview, so ask first; restoring needs no question.
                     if (p.archived) scope.launch { repo.savePot(p.copy(archived = false)) } else confirmArchive = true
                 }) {
-                    if (p.archived) Icon(Icons.Default.Unarchive, "Wiederherstellen") else Icon(Icons.Default.Archive, "Archivieren")
+                    if (p.archived) Icon(Icons.Default.Unarchive, stringResource(R.string.pots_restore)) else Icon(Icons.Default.Archive, stringResource(R.string.pots_archive))
                 }
-                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Löschen") }
+                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete)) }
             }
         },
     ) { padding ->
@@ -95,14 +101,14 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                     PotRow(p, balance)
                     if (p.note.isNotBlank()) {
                         Text(
-                            p.note,
+                            localized(p.note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     if (p.archived) {
-                        Text("Archiviert", color = Ez.money.warning, modifier = Modifier.padding(top = 6.dp))
+                        Text(stringResource(R.string.pots_archived), color = Ez.money.warning, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
@@ -125,16 +131,16 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                     FilledTonalButton(
                         onClick = { nav.navigate(Routes.newTransaction(TxKind.POT_ADJUSTMENT, p.id)) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("${p.actionLabel(TxKind.POT_ADJUSTMENT)} (ohne Konto)") }
+                    ) { Text(stringResource(R.string.pots_adjust_without_account, p.actionLabel(TxKind.POT_ADJUSTMENT))) }
                     FilledTonalButton(
                         onClick = { nav.navigate(Routes.newOrder(p.id)) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (p.kind == PotKind.DEBT) "Dauerauftrag einrichten (z. B. monatliche Rate)" else "Dauerauftrag einrichten (z. B. monatlich sparen)") }
+                    ) { Text(if (p.kind == PotKind.DEBT) stringResource(R.string.pots_order_setup_debt) else stringResource(R.string.pots_order_setup_savings)) }
                 }
             }
             if (potOrders.isNotEmpty()) {
                 item {
-                    SectionCard(title = "Daueraufträge") {
+                    SectionCard(title = stringResource(R.string.pots_orders_title)) {
                         potOrders.forEachIndexed { i, o ->
                             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(
@@ -145,12 +151,13 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(o.title, style = MaterialTheme.typography.bodyLarge)
+                                    Text(localized(o.title), style = MaterialTheme.typography.bodyLarge)
+                                    val next = Schedule.nextDueDate(o)
                                     Text(
                                         listOfNotNull(
                                             o.interval.label(),
                                             p.actionLabel(o.kind),
-                                            Schedule.nextDueDate(o)?.let { "nächste: ${it.formatDate()}" } ?: "pausiert/beendet",
+                                            if (next != null) stringResource(R.string.pots_next_due, next.formatDate()) else stringResource(R.string.pots_paused),
                                         ).joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -163,8 +170,10 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                 }
             }
             item {
-                SectionCard(title = "Verlauf") {
-                    if (history.isEmpty()) EmptyHint("Noch keine Bewegungen.")
+                SectionCard(title = stringResource(R.string.pots_history)) {
+                    if (history.isEmpty()) EmptyHint(stringResource(R.string.pots_history_empty))
+                    val noAccount = stringResource(R.string.pots_no_account)
+                    val planned = stringResource(R.string.common_planned)
                     history.forEachIndexed { i, tx ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         val delta = Ledger.potDelta(tx, p)
@@ -176,11 +185,11 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(tx.title, style = MaterialTheme.typography.bodyLarge)
+                                Text(tx.displayTitle(), style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     tx.date.formatDate() +
-                                        (if (tx.kind == TxKind.POT_ADJUSTMENT) " · ohne Konto" else "") +
-                                        (if (tx.date.isAfter(today)) " · geplant" else ""),
+                                        (if (tx.kind == TxKind.POT_ADJUSTMENT) " · $noAccount" else "") +
+                                        (if (tx.date.isAfter(today)) " · $planned" else ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -198,10 +207,9 @@ fun PotDetailScreen(nav: NavController, id: Long) {
 
     if (confirmArchive) {
         ConfirmDialog(
-            title = "Topf archivieren?",
-            text = "„${p.name}“ verschwindet aus der Übersicht und liegt dann unter „Archivierte Töpfe“. " +
-                "Buchungen und Stand bleiben erhalten, du kannst ihn jederzeit wiederherstellen.",
-            confirmLabel = "Archivieren",
+            title = stringResource(R.string.pots_archive_confirm_title),
+            text = stringResource(R.string.pots_archive_confirm_text, potName),
+            confirmLabel = stringResource(R.string.pots_archive),
             destructive = false,
             onConfirm = { scope.launch { repo.savePot(p.copy(archived = true)) } },
             onDismiss = { confirmArchive = false },
@@ -210,10 +218,9 @@ fun PotDetailScreen(nav: NavController, id: Long) {
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Topf löschen?",
-            text = "„${p.name}“ wird mit allen ${history.size} Buchungen und zugehörigen Daueraufträgen gelöscht. " +
-                "Dadurch ändert sich auch der Kontostand. Zum Aufräumen ohne Datenverlust besser archivieren.",
-            confirmLabel = "Endgültig löschen",
+            title = stringResource(R.string.pots_delete_confirm_title),
+            text = pluralStringResource(R.plurals.pots_delete_confirm_text, history.size, potName, history.size),
+            confirmLabel = stringResource(R.string.pots_delete_confirm_button),
             onConfirm = {
                 scope.launch {
                     repo.deletePot(p)

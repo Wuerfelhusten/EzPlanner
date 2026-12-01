@@ -1,0 +1,564 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Abbrechen</string>
+    <string name="common_delete">Löschen</string>
+    <string name="common_save">Speichern</string>
+    <string name="common_back">Zurück</string>
+    <string name="common_close">Schließen</string>
+    <string name="common_edit">Bearbeiten</string>
+    <string name="common_add">Hinzufügen</string>
+    <string name="common_none">Keine</string>
+    <string name="common_amount">Betrag</string>
+    <string name="common_title">Titel</string>
+    <string name="common_title_optional">Titel (optional)</string>
+    <string name="common_note_optional">Notiz (optional)</string>
+    <string name="common_date">Datum</string>
+    <string name="common_account">Konto</string>
+    <string name="common_planned">geplant</string>
+
+    <string name="builtin_type_fixed">Fixkosten</string>
+    <string name="builtin_type_budget">Budget</string>
+    <string name="builtin_type_special">Sonderausgaben</string>
+    <string name="builtin_type_invest">Investieren</string>
+    <string name="builtin_cat_housing">Wohnen</string>
+    <string name="builtin_cat_groceries">Lebensmittel</string>
+    <string name="builtin_cat_mobility">Auto &amp; Mobilität</string>
+    <string name="builtin_cat_insurance">Versicherungen</string>
+    <string name="builtin_cat_subscriptions">Abos &amp; Verträge</string>
+    <string name="builtin_cat_leisure">Freizeit</string>
+    <string name="builtin_cat_health">Gesundheit</string>
+    <string name="builtin_cat_holiday">Urlaub</string>
+    <string name="builtin_cat_other">Sonstiges</string>
+    <string name="builtin_account_main">Girokonto</string>
+    <string name="builtin_pot_budget_debt">Budget-Überzug</string>
+    <string name="builtin_pot_budget_debt_note">Wird automatisch geführt: Überzieht ein Monat das Budget, steht der Betrag hier. Nicht genutztes Budget in den Folgemonaten gleicht ihn wieder aus.</string>
+    <string name="builtin_title_adjustment">Kontostand-Anpassung</string>
+    <string name="builtin_title_initial">Anfangsbestand</string>
+    <string name="builtin_title_pot_corrected">Stand angepasst</string>
+
+    <string name="auto_budget_over">Budget überzogen %s</string>
+    <string name="auto_budget_repaid">Ausgeglichen mit Restbudget %s</string>
+
+    <string name="interval_monthly">Monatlich</string>
+    <string name="interval_quarterly">Vierteljährlich</string>
+    <string name="interval_half_yearly">Halbjährlich</string>
+    <string name="interval_yearly">Jährlich</string>
+    <string name="kind_income">Einkommen</string>
+    <string name="kind_expense">Ausgabe</string>
+    <string name="kind_to_pot">In Topf</string>
+    <string name="kind_from_pot">Aus Topf</string>
+    <string name="kind_adjustment">Kontostand-Anpassung</string>
+    <string name="kind_pot_adjustment">Topf-Korrektur</string>
+    <string name="kind_transfer">Umbuchung</string>
+    <string name="pot_action_deposit">Einzahlen</string>
+    <string name="pot_action_withdraw">Entnehmen</string>
+    <string name="pot_action_correct_savings">Korrektur / Zinsen</string>
+    <string name="pot_action_borrowed">Geld geliehen bekommen</string>
+    <string name="pot_action_repaid">Zurückgezahlt</string>
+    <string name="pot_action_correct_debt">Schuld korrigieren</string>
+    <string name="pot_action_lent">Geld verliehen</string>
+    <string name="pot_action_received">Rückzahlung erhalten</string>
+    <string name="pot_action_correct_claim">Forderung korrigieren</string>
+    <string name="pot_subtitle_budget_debt">Überzogenes Budget</string>
+    <string name="pot_subtitle_savings">Spartopf</string>
+    <string name="pot_subtitle_i_owe">Ich schulde %s</string>
+    <string name="pot_subtitle_i_owe_someone">Ich schulde jemandem</string>
+    <string name="pot_subtitle_owes_me">%s schuldet mir</string>
+    <string name="pot_subtitle_someone_owes_me">Jemand schuldet mir</string>
+
+    <string name="update_incomplete">Download unvollständig (%1$d von %2$d Bytes)</string>
+    <string name="update_save_failed">Download konnte nicht gespeichert werden</string>
+    <string name="update_install_failed">Installation fehlgeschlagen (%d)</string>
+
+    <!-- ===== analytics ===== -->
+    <!-- Insights screen -->
+    <string name="analytics_title">Auswertungen</string>
+    <string name="analytics_include_planned">Geplante Daueraufträge einrechnen</string>
+    <!-- %1$d = number of bookings, %2$s = formatted amounts -->
+    <plurals name="analytics_planned_pending">
+        <item quantity="one">%1$d noch nicht fällige Buchung: %2$s</item>
+        <item quantity="other">%1$d noch nicht fällige Buchungen: %2$s</item>
+    </plurals>
+    <string name="analytics_booked_only">Nur bereits gebuchte Beträge</string>
+    <string name="analytics_income">Einkommen</string>
+    <string name="analytics_income_month">Einkommen im Monat</string>
+    <string name="analytics_income_regular">Davon regulär</string>
+    <string name="analytics_income_other">Davon sonstiges</string>
+    <string name="analytics_expenses">Ausgaben</string>
+    <string name="analytics_expenses_month">Ausgaben im Monat</string>
+    <!-- %s = expense type name, or analytics_no_type_lower -->
+    <string name="analytics_of_which">Davon %s</string>
+    <string name="analytics_no_type_lower">ohne Typ</string>
+    <string name="analytics_saving_investing">Sparen &amp; Investieren</string>
+    <string name="analytics_saved_net">Gespart (netto)</string>
+    <string name="analytics_to_pots">In Töpfe</string>
+    <string name="analytics_from_pots">Aus Töpfen</string>
+    <string name="analytics_saving_hint">Sparen ist weder Einkommen noch Ausgabe – das Geld bleibt deins.</string>
+    <string name="analytics_result">Ergebnis</string>
+    <string name="analytics_saved">Gespart</string>
+    <string name="analytics_left_over">Übrig</string>
+    <string name="analytics_monthly_budget">Monatsbudget</string>
+    <string name="analytics_budget">Budget</string>
+    <string name="analytics_budget_used">Verbraucht</string>
+    <string name="analytics_budget_over">Überzogen</string>
+    <string name="analytics_budget_available">Davon zur Verfügung</string>
+    <!-- %s = period, a month or a year -->
+    <string name="analytics_money_flow_title">Geldfluss %s</string>
+    <string name="analytics_share_money_flow">Geldfluss teilen</string>
+    <string name="analytics_share_as_image">Als Bild teilen</string>
+    <string name="analytics_period_month">Monat</string>
+    <string name="analytics_period_year">Jahr</string>
+    <string name="analytics_categories">Kategorien</string>
+    <string name="analytics_no_bookings_period">Keine Buchungen in diesem Zeitraum.</string>
+    <string name="analytics_expenses_by_category">Ausgaben nach Kategorie</string>
+    <string name="analytics_no_expenses_month">Keine Ausgaben in diesem Monat.</string>
+    <string name="analytics_no_category">Ohne Kategorie</string>
+    <string name="analytics_no_type">Ohne Typ</string>
+    <string name="analytics_last_6_months">Letzte 6 Monate</string>
+    <string name="analytics_last_6_months_hint">Ohne Sparen, Investieren und Kontostand-Anpassungen.</string>
+
+    <!-- Money flow chart nodes -->
+    <string name="analytics_sankey_other_income">Sonstiges Einkommen</string>
+    <string name="analytics_sankey_from_account">Aus dem Konto</string>
+    <string name="analytics_sankey_total">Gesamt</string>
+    <string name="analytics_sankey_saving">Sparen &amp; Töpfe</string>
+
+    <!-- Shared input components -->
+    <string name="analytics_invalid_amount">Ungültiger Betrag</string>
+    <string name="analytics_pick_date">Datum wählen</string>
+    <string name="analytics_previous_year">Ein Jahr zurück</string>
+    <string name="analytics_previous_month">Ein Monat zurück</string>
+    <string name="analytics_next_month">Ein Monat vor</string>
+    <string name="analytics_next_year">Ein Jahr vor</string>
+
+    <!-- App updates and changelog -->
+    <string name="analytics_update_whats_new">Was ist neu?</string>
+    <!-- %s = version -->
+    <string name="analytics_update_new_in">Neu in %s</string>
+    <string name="analytics_update_install">Aktualisieren</string>
+    <string name="analytics_update_retry">Erneut</string>
+    <string name="analytics_update_idle">Nach Updates suchen</string>
+    <string name="analytics_update_checking">Suche nach Updates …</string>
+    <string name="analytics_update_up_to_date">EzPlanner ist aktuell</string>
+    <!-- %s = version -->
+    <string name="analytics_update_available">EzPlanner %s ist verfügbar</string>
+    <!-- %d = download progress in percent -->
+    <string name="analytics_update_downloading_progress">Lade Update … %d %%</string>
+    <string name="analytics_update_downloading">Lade Update …</string>
+    <string name="analytics_update_installing">Installation bestätigen …</string>
+    <!-- %s = error message -->
+    <string name="analytics_update_failed">Update fehlgeschlagen: %s</string>
+    <string name="analytics_changelog_empty">Keine Einträge.</string>
+    <!-- %s = version -->
+    <string name="analytics_changelog_version">Version %s</string>
+
+    <!-- ===== booking ===== -->
+    <string name="booking_tab_title">Buchen</string>
+    <string name="booking_action_expense">Ausgabe erfassen</string>
+    <string name="booking_action_expense_sub">Einmalige Ausgabe: Budget, Fixkosten oder Sonderausgabe</string>
+    <string name="booking_action_income">Einkommen erfassen</string>
+    <string name="booking_action_income_sub">Gehalt, Erstattung, Geschenk …</string>
+    <string name="booking_action_pots">Sparen &amp; Töpfe</string>
+    <string name="booking_action_pots_sub">Sparen, entnehmen, Geld verliehen oder zurückgezahlt</string>
+    <string name="booking_action_transfer_sub">Geld zwischen deinen Konten verschieben</string>
+    <string name="booking_action_order">Dauerauftrag einrichten</string>
+    <string name="booking_action_order_sub">Monatlich, vierteljährlich, halbjährlich oder jährlich</string>
+    <string name="booking_set_balance">Kontostand setzen</string>
+    <string name="booking_action_balance_sub_multi">Für ein Konto den echten Stand eintragen – Abweichung wird als Anpassung gebucht</string>
+    <string name="booking_action_balance_sub">Aktuell %s – Abweichung wird als Anpassung gebucht</string>
+    <string name="booking_action_settings">Budget &amp; Einstellungen</string>
+    <string name="booking_action_settings_sub">Monatsbudget, Warnung, Ausgabentypen, Kategorien, Backup</string>
+
+    <string name="booking_balance_in_app">Aktuell in der App: %s</string>
+    <string name="booking_balance_actual">Tatsächlicher Kontostand</string>
+    <string name="booking_balance_date">Stichtag</string>
+    <string name="booking_balance_difference">Anpassung: %s</string>
+    <string name="booking_balance_apply">Übernehmen</string>
+
+    <string name="booking_group_income_short">Einnahme</string>
+    <string name="booking_group_saving">Sparen</string>
+    <string name="booking_group_transfer_short">Umbuchen</string>
+    <string name="booking_expense_type">Ausgabentyp</string>
+    <string name="booking_type_hint_saving">Zählt als Sparen, nicht als Ausgabe.</string>
+    <string name="booking_type_hint_budget">Wird vom Monatsbudget abgezogen.</string>
+    <string name="booking_type_hint_no_budget">Zählt nicht zum Monatsbudget.</string>
+    <string name="booking_category_optional">Kategorie (optional)</string>
+    <string name="booking_income_type">Art des Einkommens</string>
+    <string name="booking_income_regular">Regulär (z. B. Gehalt)</string>
+    <string name="booking_income_other">Sonstiges</string>
+    <string name="booking_no_pot_hint">Noch kein Spartopf vorhanden – lege einen an (z. B. Notgroschen), danach geht es hier weiter.</string>
+    <string name="booking_create_pot">Spartopf anlegen</string>
+    <string name="booking_pot">Topf</string>
+    <string name="booking_error_choose_pot">Bitte einen Topf wählen</string>
+    <string name="booking_pot_action">Vorgang</string>
+    <string name="booking_pot_hint_deposit">Geld geht vom Konto ab.</string>
+    <string name="booking_pot_hint_withdraw">Geld kommt aufs Konto.</string>
+    <string name="booking_pot_hint_adjust">Ändert nur den Topf, nicht das Konto. Negative Beträge verringern den Topf.</string>
+    <string name="booking_transfer_from">Von</string>
+    <string name="booking_transfer_to">Nach</string>
+    <string name="booking_transfer_hint">Geld wechselt nur das Konto – zählt weder als Einkommen noch als Ausgabe.</string>
+
+    <string name="booking_edit_title">Buchung bearbeiten</string>
+    <string name="booking_new_title">Neue Buchung</string>
+    <string name="booking_default_title_transfer">Umbuchung %1$s → %2$s</string>
+    <string name="booking_default_title_pot">%1$s: %2$s</string>
+    <string name="booking_negative_hint">Negativ für Abzug</string>
+    <string name="booking_planned_hint">Geplant: zählt erst ab dem %s zum Kontostand.</string>
+    <string name="booking_submit">Buchen</string>
+    <string name="booking_from_order">Aus Dauerauftrag „%1$s“ (fällig am %2$s). Änderungen gelten nur für diese Buchung.</string>
+    <string name="booking_delete_title">Buchung löschen?</string>
+    <string name="booking_delete_text">„%1$s“ über %2$s wird gelöscht. Kontostand und Töpfe werden entsprechend angepasst.</string>
+    <string name="booking_received">Gutschrift auf %s</string>
+    <string name="booking_received_hint">Leer lassen = zum Tageskurs, etwa %s</string>
+
+    <!-- ===== orders ===== -->
+    <!-- Recurring tab -->
+    <string name="orders_title">Aufträge</string>
+    <string name="orders_fab">Dauerauftrag</string>
+    <string name="orders_empty">Noch keine Daueraufträge. Lege z. B. Gehalt, Miete und Versicherungen an.</string>
+    <string name="orders_per_month_title">Daueraufträge pro Monat umgerechnet</string>
+    <string name="orders_expenses">Ausgaben</string>
+    <!-- %s = name of an expense type -->
+    <string name="orders_of_which">Davon %s</string>
+    <string name="orders_saving">Sparen</string>
+    <string name="orders_left_over">Bleibt</string>
+    <string name="orders_sort_label">Sortieren:</string>
+    <string name="orders_sort_name">Name</string>
+    <string name="orders_section_no_type">Ausgaben ohne Typ</string>
+    <string name="orders_section_saving">Sparen &amp; Töpfe</string>
+    <string name="orders_section_transfers">Umbuchungen</string>
+    <string name="orders_section_stopped">Pausiert / beendet</string>
+    <!-- %s = formatted amount -->
+    <string name="orders_per_month">%s / Monat</string>
+    <!-- %s = formatted amount -->
+    <string name="orders_approx_per_month">≈ %s / Monat</string>
+    <string name="orders_status_paused">pausiert</string>
+    <string name="orders_status_ended">beendet</string>
+    <!-- %s = date of the next run -->
+    <string name="orders_status_next">nächste: %s</string>
+    <string name="orders_planned_title">Geplante Einzelbuchungen</string>
+    <string name="orders_planned_empty">Einmalige Buchungen mit einem Datum in der Zukunft erscheinen hier, z. B. eine Sonderausgabe für die Werkstatt im nächsten Monat.</string>
+    <string name="orders_planned_add">Einmalige Buchung planen</string>
+
+    <!-- Order editor -->
+    <!-- %s = person or name of the debt; default title of a repayment order -->
+    <string name="orders_installment_title">Rate %s</string>
+    <string name="orders_edit_title">Dauerauftrag bearbeiten</string>
+    <string name="orders_create_title">Dauerauftrag einrichten</string>
+    <string name="orders_pause">Pausieren</string>
+    <string name="orders_resume">Fortsetzen</string>
+    <string name="orders_paused_hint">Dieser Dauerauftrag ist pausiert.</string>
+    <string name="orders_due">Fälligkeit</string>
+    <string name="orders_first_run">Erste Ausführung</string>
+    <string name="orders_end_date">Enddatum</string>
+    <string name="orders_last_run_latest">Letzte Ausführung spätestens</string>
+    <string name="orders_end_before_start">Enddatum liegt vor der ersten Ausführung</string>
+    <string name="orders_already_booked">Bereits gebucht</string>
+    <!-- %1$s = date, %2$s = formatted amount -->
+    <string name="orders_last_booking">Letzte Buchung: %1$s · %2$s</string>
+    <string name="orders_adjust_last">Diese Buchung auch anpassen</string>
+    <string name="orders_changes_future_only">Änderungen gelten nur für künftige Termine.</string>
+    <!-- %s = date of the last booking -->
+    <string name="orders_changes_rebook">Die Buchung vom %s wird entfernt und zum neuen Termin gebucht – sofort, wenn er schon erreicht ist.</string>
+    <string name="orders_changes_apply_last">Betrag, Titel und Art werden auch in dieser Buchung geändert.</string>
+    <string name="orders_delete_title">Dauerauftrag löschen?</string>
+    <!-- %s = title of the standing order -->
+    <string name="orders_delete_text">„%s“ wird nicht mehr ausgeführt. Bereits gebuchte Einträge bleiben im Verlauf.</string>
+    <string name="orders_execution">Ausführung</string>
+    <string name="orders_execution_hint">Gebucht wird am Fälligkeitstag ab 0 Uhr – unabhängig von der Uhrzeit, zu der der Auftrag angelegt wurde.</string>
+    <!-- %s = pot action, e.g. "Einzahlen" -->
+    <string name="orders_operation">Vorgang: %s</string>
+    <string name="orders_ends_when_settled">Endet automatisch, sobald die Schuld beglichen ist – die letzte Rate wird auf den Restbetrag gekürzt.</string>
+    <string name="orders_booked_today">Wird heute gebucht.</string>
+    <!-- %1$d = number of dates, %2$s = date of the first one -->
+    <plurals name="orders_catch_up">
+        <item quantity="one">%1$d Termin seit %2$s wird sofort nachgebucht.</item>
+        <item quantity="other">%1$d Termine seit %2$s werden sofort nachgebucht.</item>
+    </plurals>
+    <!-- %s = comma-separated dates -->
+    <string name="orders_next_dates">Nächste Termine: %s</string>
+    <string name="orders_no_more_dates">Keine weiteren Termine.</string>
+
+    <!-- History -->
+    <string name="history_title">Verlauf</string>
+    <string name="history_filter_all">Alle</string>
+    <string name="history_filter_expenses">Ausgaben</string>
+    <string name="history_filter_saving">Sparen &amp; Investieren</string>
+    <string name="history_filter_adjustments">Anpassungen</string>
+    <string name="history_filter_transfers">Umbuchungen</string>
+    <string name="history_all_accounts">Alle Konten</string>
+    <!-- %s = formatted amount -->
+    <string name="history_in">Ein: %s</string>
+    <!-- %s = formatted amount -->
+    <string name="history_out">Aus: %s</string>
+    <!-- %d = number of entries -->
+    <plurals name="history_entries">
+        <item quantity="one">%d Eintrag</item>
+        <item quantity="other">%d Einträge</item>
+    </plurals>
+    <string name="history_empty">Keine Buchungen in diesem Monat.</string>
+    <!-- %s = title of the deleted booking -->
+    <string name="history_deleted">„%s“ gelöscht</string>
+    <string name="history_undo">Rückgängig</string>
+    <string name="history_income_other">Sonstiges Einkommen</string>
+    <string name="history_standing_order">Dauerauftrag</string>
+
+    <!-- ===== overview ===== -->
+    <string name="nav_overview">Übersicht</string>
+    <string name="nav_book">Buchen</string>
+    <string name="nav_analytics">Auswertung</string>
+    <string name="nav_history">Verlauf</string>
+    <string name="nav_orders">Aufträge</string>
+
+    <string name="overview_title">Übersicht</string>
+    <string name="overview_customize">Übersicht anpassen</string>
+    <string name="overview_settings">Einstellungen</string>
+    <string name="overview_fab_expense">Ausgabe</string>
+    <string name="overview_savings_title">Spartöpfe</string>
+    <string name="overview_savings_add">Spartopf hinzufügen</string>
+    <string name="overview_debts_title">Schuldentöpfe</string>
+    <string name="overview_debts_add">Schuldentopf hinzufügen</string>
+    <string name="overview_archived_pots">Archivierte Töpfe (%d)</string>
+    <string name="overview_balance">Kontostand</string>
+    <string name="overview_accounts">Konten</string>
+    <string name="overview_total">Gesamt</string>
+    <string name="overview_projected">Ende %s voraussichtlich</string>
+    <string name="overview_projected_hint">inkl. geplanter Buchungen und Daueraufträge bis zum Monatsende</string>
+    <string name="overview_tap_correct_single">Tippen, um den Kontostand zu korrigieren</string>
+    <string name="overview_tap_correct_multi">Konto antippen, um seinen Stand zu korrigieren</string>
+    <string name="overview_budget_title">Monatsbudget %s</string>
+    <string name="overview_budget_none">Noch kein Monatsbudget festgelegt. Ausgaben vom Typ „Budget“ werden davon abgezogen.</string>
+    <string name="overview_budget_set">Budget festlegen</string>
+    <string name="overview_budget_over">über dem Budget – wird als Schuld vorgemerkt</string>
+    <string name="overview_budget_available">noch verfügbar</string>
+    <string name="overview_budget_used">Verbraucht</string>
+    <string name="overview_budget_carried">Offen aus Vormonaten</string>
+    <string name="overview_budget_amount">Budget</string>
+    <string name="overview_budget_warning">Achtung: %d %% des Budgets sind verbraucht.</string>
+
+    <string name="pots_settled">%s · beglichen</string>
+    <string name="pots_goal_reached">"Ziel erreicht · "</string>
+    <string name="pots_goal_progress">%1$d %% von %2$s</string>
+
+    <string name="pots_title_fallback">Topf</string>
+    <string name="pots_restore">Wiederherstellen</string>
+    <string name="pots_archive">Archivieren</string>
+    <string name="pots_archived">Archiviert</string>
+    <string name="pots_no_account">ohne Konto</string>
+    <string name="pots_adjust_without_account">%s (ohne Konto)</string>
+    <string name="pots_order_setup_debt">Dauerauftrag einrichten (z. B. monatliche Rate)</string>
+    <string name="pots_order_setup_savings">Dauerauftrag einrichten (z. B. monatlich sparen)</string>
+    <string name="pots_orders_title">Daueraufträge</string>
+    <string name="pots_next_due">nächste: %s</string>
+    <string name="pots_paused">pausiert/beendet</string>
+    <string name="pots_history">Verlauf</string>
+    <string name="pots_history_empty">Noch keine Bewegungen.</string>
+    <string name="pots_archive_confirm_title">Topf archivieren?</string>
+    <string name="pots_archive_confirm_text">„%s“ verschwindet aus der Übersicht und liegt dann unter „Archivierte Töpfe“. Buchungen und Stand bleiben erhalten, du kannst ihn jederzeit wiederherstellen.</string>
+    <string name="pots_delete_confirm_title">Topf löschen?</string>
+    <plurals name="pots_delete_confirm_text">
+        <item quantity="one">„%1$s“ wird mit %2$d Buchung und zugehörigen Daueraufträgen gelöscht. Dadurch ändert sich auch der Kontostand. Zum Aufräumen ohne Datenverlust besser archivieren.</item>
+        <item quantity="other">„%1$s“ wird mit allen %2$d Buchungen und zugehörigen Daueraufträgen gelöscht. Dadurch ändert sich auch der Kontostand. Zum Aufräumen ohne Datenverlust besser archivieren.</item>
+    </plurals>
+    <string name="pots_delete_confirm_button">Endgültig löschen</string>
+
+    <string name="pots_edit_title">Topf bearbeiten</string>
+    <string name="pots_new_debt">Neuer Schuldentopf</string>
+    <string name="pots_new_savings">Neuer Spartopf</string>
+    <string name="pots_kind">Art</string>
+    <string name="pots_kind_debt">Schuldentopf</string>
+    <string name="pots_direction">Richtung</string>
+    <string name="pots_person">Person</string>
+    <string name="pots_name_debt">Bezeichnung (optional, z. B. „Konzertkarten“)</string>
+    <string name="pots_name_savings">Name (z. B. Notgroschen)</string>
+    <string name="pots_goal_optional">Sparziel (optional)</string>
+    <string name="pots_archive_on_goal">Bei erreichtem Ziel archivieren</string>
+    <string name="pots_archive_on_goal_on">Der Topf wandert ins Archiv, sobald das Ziel erreicht ist – Geld und Verlauf bleiben.</string>
+    <string name="pots_archive_on_goal_off">Aus: Der Topf bleibt in der Übersicht und zeigt „Ziel erreicht“.</string>
+    <string name="pots_current_debt">Aktuell offener Betrag</string>
+    <string name="pots_current_balance">Aktueller Stand</string>
+    <string name="pots_current_debt_optional">Aktuell offener Betrag (optional)</string>
+    <string name="pots_current_balance_optional">Aktueller Stand (optional)</string>
+    <string name="pots_balance_hint_unchanged">Ändert nur den Topf – kein Einkommen, keine Ausgabe, Konto bleibt gleich.</string>
+    <string name="pots_balance_hint_correction">Korrektur nur im Topf: %s</string>
+    <string name="pots_initial_hint">Wird nur im Topf erfasst, das Konto bleibt unverändert.</string>
+    <string name="pots_debt_hint">Verleihen und Rückzahlungen buchst du danach direkt im Topf – so bleibt der Verlauf erhalten.</string>
+
+    <!-- ===== region ===== -->
+    <string name="region_title">Sprache &amp; Region</string>
+    <string name="region_subtitle">Sprache, Datums- und Zahlenformat, Währungen</string>
+    <string name="region_language">Sprache</string>
+    <string name="region_language_system">Wie das System</string>
+    <string name="region_language_hint">Mitgelieferte Namen (Ausgabentypen, Kategorien, Girokonto) folgen der Sprache, solange du sie nicht umbenannt hast.</string>
+    <string name="region_date_format">Datumsformat</string>
+    <string name="region_auto">Automatisch (%s)</string>
+    <string name="region_time_hint">Automatisch richtet sich nach der Sprache. Die App arbeitet nur mit Tagen, daher gibt es kein Uhrzeitformat.</string>
+    <string name="region_number_format">Zahlenformat</string>
+    <string name="region_base_currency">Hauptwährung</string>
+    <string name="region_base_currency_hint">Budget, Töpfe, Auswertung und Gesamtkontostand laufen in dieser Währung. Konten in anderen Währungen werden umgerechnet. Beim Wechsel wird nichts umgerechnet – am besten am Anfang festlegen.</string>
+    <string name="region_rates">Wechselkurse</string>
+    <string name="region_rates_none">Noch keine Wechselkurse geladen.</string>
+    <string name="region_rates_from">Referenzkurse der Europäischen Zentralbank vom %s.</string>
+    <string name="region_rates_missing">Noch kein Kurs für %s: Beträge werden erst umgerechnet, wenn einer geladen ist.</string>
+    <string name="region_rates_update">Jetzt aktualisieren</string>
+    <string name="region_rates_updated">Wechselkurse aktualisiert</string>
+    <string name="region_rates_failed">Wechselkurse konnten nicht geladen werden. Bitte Internetverbindung prüfen.</string>
+    <string name="region_rates_hint">Wird einmal täglich geladen, nur wenn ein Konto eine andere Währung hat. Jede Buchung wird zum Kurs ihres Tages umgerechnet, Kontostände zum heutigen Kurs.</string>
+    <string name="region_account_currency">Währung</string>
+    <string name="region_account_currency_locked">Fest, das Konto hat schon Buchungen</string>
+
+    <!-- ===== settings ===== -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_budget">Monatsbudget</string>
+    <string name="settings_section_budget_subtitle">Budget, Warnung, Überzug als Schuld</string>
+    <string name="settings_accounts">Konten</string>
+    <string name="settings_section_accounts_subtitle">Girokonto, Tagesgeld, Urlaubskonto …</string>
+    <string name="settings_section_types">Ausgabentypen &amp; Kategorien</string>
+    <string name="settings_section_types_subtitle">Was zum Budget oder als Sparen zählt, Farben</string>
+    <string name="settings_section_appearance">Darstellung</string>
+    <string name="settings_section_appearance_subtitle">Hell, dunkel, Material You, eigene Farben</string>
+    <string name="settings_section_backup">Datensicherung</string>
+    <string name="settings_section_backup_subtitle">Backup, Wiederherstellen, CSV-Export</string>
+    <string name="settings_section_about">App</string>
+    <string name="settings_section_about_subtitle">Version, Updates, Änderungen</string>
+
+    <string name="settings_arrange_title">Übersicht anpassen</string>
+    <string name="settings_arrange_subtitle">Bausteine und Reihenfolge der Töpfe, Typen, Kategorien</string>
+    <string name="settings_arrange_blocks">Bausteine der Übersicht</string>
+    <string name="settings_arrange_blocks_hint">Mit den Pfeilen verschieben, mit dem Auge ein- oder ausblenden.</string>
+    <string name="settings_arrange_show">Einblenden</string>
+    <string name="settings_arrange_hide">Ausblenden</string>
+    <string name="settings_arrange_move_up">Nach oben</string>
+    <string name="settings_arrange_move_down">Nach unten</string>
+    <string name="settings_block_accounts">Kontostand / Konten</string>
+    <string name="settings_block_budget">Monatsbudget</string>
+    <string name="settings_block_savings">Spartöpfe</string>
+    <string name="settings_block_debts">Schuldentöpfe</string>
+
+    <string name="settings_budget_hint">Nur Ausgaben, deren Typ „Budget“ zählt, werden vom Budget abgezogen. Fixkosten und Sonderausgaben (Werkstatt, Urlaub …) bleiben außen vor.</string>
+    <string name="settings_budget_per_month">Budget pro Monat</string>
+    <!-- %d = Prozentwert, z. B. 80 -->
+    <string name="settings_budget_warn">Warnung ab %d %% verbraucht</string>
+    <string name="settings_budget_save">Budget speichern</string>
+    <string name="settings_budget_saved">Budget gespeichert</string>
+    <string name="settings_budget_over">Überzogenes Budget</string>
+    <string name="settings_budget_debt_switch">Als Schuldentopf führen</string>
+    <string name="settings_budget_debt_hint">Überziehst du das Budget, legt die App automatisch den Schuldentopf „Budget-Überzug“ an. Im Folgemonat steht dir entsprechend weniger zur Verfügung, und was du vom Budget nicht brauchst, gleicht die Schuld wieder aus. Das Konto wird dabei nicht verändert.</string>
+
+    <string name="settings_account_add">Konto hinzufügen</string>
+    <!-- %s = formatierter Kontostand -->
+    <string name="settings_account_balance_archived">%s · archiviert</string>
+    <string name="settings_rename">Umbenennen</string>
+    <string name="settings_remove">Entfernen</string>
+    <string name="settings_accounts_hint">Mit mehreren Konten (z. B. Tagesgeld oder ein Urlaubskonto) bekommst du in Buchungen und Daueraufträgen eine Kontoauswahl und kannst Geld zwischen den Konten umbuchen. Mit nur einem Konto bleibt alles wie gewohnt.</string>
+    <string name="settings_account_new">Neues Konto</string>
+    <string name="settings_account_rename">Konto umbenennen</string>
+    <!-- %s = Kontoname -->
+    <string name="settings_account_remove_title">„%s“ entfernen?</string>
+    <string name="settings_account_remove_text">Ein Konto ohne Buchungen wird gelöscht. Hat es schon Buchungen oder Daueraufträge, wird es archiviert: Es taucht nicht mehr in der Auswahl auf, die Buchungen bleiben erhalten.</string>
+    <string name="settings_account_deleted">Konto gelöscht</string>
+    <string name="settings_account_archived">Konto archiviert – es hat noch Buchungen</string>
+
+    <string name="settings_expense_types">Ausgabentypen</string>
+    <string name="settings_type_add">Ausgabentyp hinzufügen</string>
+    <string name="settings_type_counts_saving">zählt als Sparen</string>
+    <string name="settings_type_counts_budget">zählt zum Budget</string>
+    <string name="settings_type_counts_not">zählt nicht zum Budget</string>
+    <string name="settings_chip_budget">Budget</string>
+    <string name="settings_chip_saving">Sparen</string>
+    <string name="settings_categories">Kategorien</string>
+    <string name="settings_category_add">Kategorie hinzufügen</string>
+    <string name="settings_order_hint">Die Reihenfolge änderst du unter Einstellungen → Übersicht anpassen.</string>
+    <string name="settings_type_new">Neuer Ausgabentyp</string>
+    <string name="settings_type_edit">Ausgabentyp bearbeiten</string>
+    <string name="settings_category_new">Neue Kategorie</string>
+    <string name="settings_category_edit">Kategorie bearbeiten</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_type_delete_title">Ausgabentyp löschen?</string>
+    <!-- %1$s = gelöschter Typ, %2$s = Typ, zu dem die Buchungen wandern -->
+    <string name="settings_type_delete_text">Buchungen und Daueraufträge mit „%1$s“ werden zu „%2$s“ verschoben.</string>
+    <string name="settings_category_delete_title">Kategorie löschen?</string>
+    <!-- %s = Kategoriename -->
+    <string name="settings_category_delete_text">Buchungen mit „%s“ behalten ihren Betrag, haben danach aber keine Kategorie mehr.</string>
+
+    <string name="settings_mode">Modus</string>
+    <string name="settings_mode_system">System</string>
+    <string name="settings_mode_light">Hell</string>
+    <string name="settings_mode_dark">Dunkel</string>
+    <string name="settings_colors">Farben</string>
+    <string name="settings_material_you_hint">Übernimmt die Farben deines Hintergrundbilds. Ausgeschaltet gelten die eigenen Farben unten.</string>
+    <string name="settings_material_you_unavailable">Material You gibt es erst ab Android 12.</string>
+    <string name="settings_background_dark">Hintergrund dunkel</string>
+    <string name="settings_background_light">Hintergrund hell</string>
+    <string name="settings_accent">Akzentfarbe</string>
+    <string name="settings_accent_hint">Für Knöpfe, Auswahl und Hervorhebungen.</string>
+    <string name="settings_text_color">Schriftfarbe</string>
+    <string name="settings_text_color_auto">Automatisch: passend zum Hintergrund.</string>
+    <string name="settings_text_color_unreadable">Auf diesem Hintergrund schlecht lesbar – es wird automatisch die passende Schrift verwendet.</string>
+    <string name="settings_text_color_custom">Eigene Schriftfarbe aktiv.</string>
+    <string name="settings_swatch_auto">A</string>
+    <string name="settings_theme_dark">Dunkel</string>
+    <string name="settings_theme_black">Schwarz</string>
+    <string name="settings_theme_night_blue">Nachtblau</string>
+    <string name="settings_theme_forest_green">Waldgrün</string>
+    <string name="settings_theme_plum">Pflaume</string>
+    <string name="settings_theme_light">Hell</string>
+    <string name="settings_theme_sand">Sand</string>
+    <string name="settings_theme_mint">Mint</string>
+    <string name="settings_theme_sky">Himmel</string>
+
+    <string name="settings_backup_hint">Alle Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig, z. B. in deine Nextcloud.</string>
+    <string name="settings_backup_export">Backup exportieren</string>
+    <string name="settings_backup_import">Backup importieren</string>
+    <string name="settings_csv_export">Buchungen als CSV exportieren</string>
+    <string name="settings_backup_saved">Backup gespeichert</string>
+    <!-- %s = Fehlermeldung -->
+    <string name="settings_backup_failed">Backup fehlgeschlagen: %s</string>
+    <string name="settings_csv_exported">CSV exportiert</string>
+    <!-- %s = Fehlermeldung -->
+    <string name="settings_export_failed">Export fehlgeschlagen: %s</string>
+    <string name="settings_import_failed_plain">Import fehlgeschlagen</string>
+    <!-- %s = Fehlermeldung -->
+    <string name="settings_import_failed">Import fehlgeschlagen: %s</string>
+    <string name="settings_backup_imported">Backup importiert</string>
+    <string name="settings_file_open_failed">Datei konnte nicht geöffnet werden</string>
+    <string name="settings_import_title">Backup importieren?</string>
+    <!-- %1$s = „12 Buchungen“, %2$s = „3 Töpfen“, %3$s = „5 Daueraufträgen“ (Dativ) -->
+    <string name="settings_import_text">Alle aktuellen Daten werden ersetzt durch das Backup mit %1$s, %2$s und %3$s. Das kann nicht rückgängig gemacht werden.</string>
+    <plurals name="settings_import_bookings">
+        <item quantity="one">%d Buchung</item>
+        <item quantity="other">%d Buchungen</item>
+    </plurals>
+    <plurals name="settings_import_pots">
+        <item quantity="one">%d Topf</item>
+        <item quantity="other">%d Töpfen</item>
+    </plurals>
+    <plurals name="settings_import_standing_orders">
+        <item quantity="one">%d Dauerauftrag</item>
+        <item quantity="other">%d Daueraufträgen</item>
+    </plurals>
+    <string name="settings_import_replace">Ersetzen</string>
+    <string name="settings_backup_error_invalid">Die Datei ist kein gültiges EzPlanner-Backup.</string>
+    <string name="settings_backup_error_foreign">Die Datei ist kein EzPlanner-Backup.</string>
+    <string name="settings_backup_error_newer">Das Backup stammt aus einer neueren App-Version.</string>
+    <!-- %s = technische Angabe, was beschädigt ist -->
+    <string name="settings_backup_error_damaged">Das Backup ist beschädigt: %s</string>
+
+    <string name="settings_app_version">App-Version</string>
+    <string name="settings_update_now">Aktualisieren</string>
+    <string name="settings_update_check">Nach Updates suchen</string>
+    <string name="settings_changes">Änderungen</string>
+
+    <string name="settings_csv_kind">Art</string>
+    <string name="settings_csv_account_effect">Wirkung Konto</string>
+    <string name="settings_csv_expense_type">Ausgabentyp</string>
+    <string name="settings_csv_category">Kategorie</string>
+    <string name="settings_csv_income_type">Einkommensart</string>
+    <string name="settings_csv_pot">Topf</string>
+    <string name="settings_csv_standing_order">Dauerauftrag</string>
+    <string name="settings_csv_note">Notiz</string>
+    <string name="settings_csv_income_regular">Regulär</string>
+    <string name="settings_csv_income_other">Sonstiges</string>
+    <string name="settings_csv_yes">ja</string>
+</resources>
