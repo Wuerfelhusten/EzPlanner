@@ -95,6 +95,36 @@ object MonthSummaryCalculator {
     }
 }
 
+/**
+ * How the account balance (all accounts, base currency) got from the end of the previous month to
+ * the end of the month: [carriedOver] + [net] + [adjustments] + [exchange] = [end].
+ */
+data class BalanceCarry(
+    /** Balance at the end of the previous month. */
+    val carriedOver: Long,
+    /** Income minus expenses and saving of the month, see [MonthSummary.net]. */
+    val net: Long,
+    /** Manual corrections ("Kontostand setzen"); neither income nor expense. */
+    val adjustments: Long,
+    /** Change in value of accounts in other currencies; 0 with a single currency. */
+    val exchange: Long,
+    /** Balance at the end of the month. */
+    val end: Long,
+) {
+    companion object {
+        /** [all] must contain every booking up to the end of [month], not only those of the month. */
+        fun of(month: YearMonth, all: List<TransactionEntity>, fx: Fx = Fx.current): BalanceCarry {
+            val inMonth = all.filter { YearMonth.from(it.date) == month }
+            val (corrections, flows) = inMonth.partition { it.kind == TxKind.ADJUSTMENT }
+            val start = Ledger.accountBalance(all, month.minusMonths(1).atEndOfMonth(), fx)
+            val end = Ledger.accountBalance(all, month.atEndOfMonth(), fx)
+            val net = flows.sumOf { Ledger.baseDelta(it, fx) }
+            val adjustments = corrections.sumOf { Ledger.baseDelta(it, fx) }
+            return BalanceCarry(start, net, adjustments, end - start - net - adjustments, end)
+        }
+    }
+}
+
 /** State of the monthly budget for display. */
 data class BudgetState(
     val budget: Long,

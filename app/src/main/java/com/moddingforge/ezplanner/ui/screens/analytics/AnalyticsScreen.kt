@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
+import com.moddingforge.ezplanner.domain.BalanceCarry
 import com.moddingforge.ezplanner.domain.BudgetState
+import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.MonthSummaryCalculator
@@ -63,6 +65,7 @@ import com.moddingforge.ezplanner.ui.components.Slice
 import com.moddingforge.ezplanner.ui.components.shareImage
 import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
+import com.moddingforge.ezplanner.ui.monthName
 import com.moddingforge.ezplanner.ui.shortMonthName
 import com.moddingforge.ezplanner.ui.theme.Ez
 import kotlinx.coroutines.launch
@@ -95,6 +98,12 @@ fun AnalyticsScreen() {
     val all = remember(transactions, planned) { transactions + planned }
 
     val summary = remember(all, types, categories, month) { MonthSummaryCalculator.calculate(month, all, types, categories) }
+    val fx = Fx.current
+    // The balance needs everything up to the end of the month, also planned dates before the charts' range.
+    val balance = remember(transactions, orders, withPlanned, month, fx) {
+        val open = if (withPlanned) Schedule.planned(orders, LocalDate.MIN, month.atEndOfMonth()) else emptyList()
+        BalanceCarry.of(month, transactions + open, fx)
+    }
     val plannedInMonth = planned.filter { YearMonth.from(it.date) == month }
     val history = remember(all, types, categories, month) {
         (5 downTo 0).map { back ->
@@ -184,6 +193,20 @@ fun AnalyticsScreen() {
                     emphasized = true,
                     signed = true,
                     color = if (summary.net >= 0) money.income else money.expense,
+                )
+            }
+
+            SectionCard(title = stringResource(R.string.analytics_balance)) {
+                AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver, indent = true)
+                AmountRow(stringResource(R.string.analytics_balance_net), balance.net, indent = true, signed = true)
+                if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, indent = true, signed = true)
+                if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, indent = true, signed = true)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                AmountRow(
+                    stringResource(R.string.analytics_balance_end, month.monthName()),
+                    balance.end,
+                    emphasized = true,
+                    color = if (balance.end >= 0) money.income else money.expense,
                 )
             }
 

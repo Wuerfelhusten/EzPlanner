@@ -98,6 +98,11 @@
     <string name="analytics_result">Ergebnis</string>
     <string name="analytics_saved">Gespart</string>
     <string name="analytics_left_over">Übrig</string>
+    <string name="analytics_balance">Kontostand</string>
+    <string name="analytics_balance_carried_over">Übernommen vom Vormonat</string>
+    <string name="analytics_balance_net">Übrig in diesem Monat</string>
+    <string name="analytics_balance_exchange">Kursdifferenzen</string>
+    <string name="analytics_balance_end">Ende %s</string>
     <string name="analytics_monthly_budget">Monatsbudget</string>
     <string name="analytics_budget">Budget</string>
     <string name="analytics_budget_used">Verbraucht</string>

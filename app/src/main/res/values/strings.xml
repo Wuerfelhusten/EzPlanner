@@ -107,6 +107,12 @@
     <string name="analytics_result">Result</string>
     <string name="analytics_saved">Saved</string>
     <string name="analytics_left_over">Left over</string>
+    <string name="analytics_balance">Account balance</string>
+    <string name="analytics_balance_carried_over">Carried over from last month</string>
+    <string name="analytics_balance_net">Left over this month</string>
+    <string name="analytics_balance_exchange">Exchange rate differences</string>
+    <!-- %s = month name, e.g. "December" -->
+    <string name="analytics_balance_end">End of %s</string>
     <string name="analytics_monthly_budget">Monthly budget</string>
     <string name="analytics_budget">Budget</string>
     <string name="analytics_budget_used">Used</string>

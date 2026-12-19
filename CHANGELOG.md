@@ -3,6 +3,10 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.8.0
+
+- Auswertung: neue Karte „Kontostand“ – „Übernommen vom Vormonat“ plus das, was im Monat übrig bleibt, ergibt den Stand am Monatsende. So passt die Auswertung zum Kontostand in der Übersicht; manuelle Kontostand-Anpassungen und Kursdifferenzen stehen als eigene Zeile dabei
+
 ## 2.7.1
 
 - Darstellung: Ausgewählte Knöpfe und Chips sind bei dunklen Hintergründen (vor allem Schwarz) jetzt deutlich in der Akzentfarbe zu erkennen statt fast schwarz

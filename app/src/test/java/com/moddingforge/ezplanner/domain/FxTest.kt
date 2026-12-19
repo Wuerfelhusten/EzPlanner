@@ -83,6 +83,39 @@ class FxTest {
     }
 
     @Test
+    fun `balance carried over plus the month gives the balance at month end`() {
+        val one = Fx("EUR", mapOf(1L to "EUR"), RateTable.EMPTY)
+        val all = listOf(
+            tx(TxKind.INCOME, 200000, "2026-10-01", 1),
+            tx(TxKind.EXPENSE, 50000, "2026-10-31", 1),
+            tx(TxKind.INCOME, 100000, "2026-11-01", 1),
+            tx(TxKind.EXPENSE, 30000, "2026-11-30", 1),
+            tx(TxKind.TO_POT, 20000, "2026-11-10", 1, pot = 7),
+            tx(TxKind.POT_ADJUSTMENT, 999, "2026-11-10", 1, pot = 7),
+            tx(TxKind.ADJUSTMENT, -1000, "2026-11-12", 1),
+            tx(TxKind.INCOME, 77700, "2026-12-01", 1),
+        )
+        val november = java.time.YearMonth.of(2026, 11)
+        assertEquals(BalanceCarry(150000, 50000, -1000, 0, 199000), BalanceCarry.of(november, all, one))
+        assertEquals(MonthSummaryCalculator.calculate(november, all, emptyList(), emptyList(), one).net, 50000L)
+        // The end of one month is what the next one takes over; the first month starts at 0.
+        assertEquals(199000L, BalanceCarry.of(november.plusMonths(1), all, one).carriedOver)
+        assertEquals(0L, BalanceCarry.of(november.minusMonths(1), all, one).carriedOver)
+    }
+
+    @Test
+    fun `rate changes of a foreign account are shown separately`() {
+        val all = listOf(
+            tx(TxKind.INCOME, 13200, "2026-11-02", 2), // 120 EUR at 1.10, 110 EUR at 1.20
+            tx(TxKind.TRANSFER, 10000, "2026-11-02", 1, to = 2), // 110 USD: 100 EUR, later 91.67 EUR
+        )
+        val c = BalanceCarry.of(java.time.YearMonth.of(2026, 11), all, fx)
+        assertEquals(12000L, c.net)
+        assertEquals(c.end, c.carriedOver + c.net + c.adjustments + c.exchange)
+        assertEquals(-1833L, c.exchange)
+    }
+
+    @Test
     fun `entered received amount wins over the rate`() {
         val t = tx(TxKind.TRANSFER, 10000, "2026-11-02", 1, to = 2).copy(toAmountCents = 10800)
         assertEquals(10800L, Ledger.accountDeltaFor(t, 2, fx))
