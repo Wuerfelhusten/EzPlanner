@@ -3,8 +3,10 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
-## 2.9.0
+## 2.9.1
 
+- Geld für den nächsten Monat: Beim Entnehmen aus einem Topf gibt es den Schalter „Für Januar verwenden“ (der jeweils nächste Monat). Das Geld ist sofort auf dem Konto, zählt in der Auswertung aber erst dann
+- Umgekehrt geht es bei Ausgaben, Investitionen und Einzahlungen in Töpfe: „Aus Übertrag vom Vormonat bezahlen“ verringert „Übrig in diesem Monat“ nicht
 - Das Monatsbudget wird jetzt pro Monat gespeichert: Eine Änderung gilt ab dem gewählten Monat, frühere Monate behalten in der Auswertung und beim Budget-Überzug ihr Budget. Unter Einstellungen → Monatsbudget lässt sich der Monat wählen, auch um vergangene Monate einzeln zu korrigieren
 - Auswertung, Karte „Kontostand“: „Übrig in diesem Monat“ steht für sich, „Übernommen vom Vormonat“ ist klar davon getrennt
 

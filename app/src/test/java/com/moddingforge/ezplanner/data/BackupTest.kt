@@ -22,7 +22,7 @@ class BackupTest {
         )
         val tx = com.moddingforge.ezplanner.data.db.TransactionEntity(
             id = 7, date = java.time.LocalDate.parse("2026-12-01"), amountCents = 5000,
-            kind = com.moddingforge.ezplanner.data.db.TxKind.TRANSFER, title = "Umbuchung", accountId = 1, toAccountId = 2,
+            kind = com.moddingforge.ezplanner.data.db.TxKind.TRANSFER, title = "Umbuchung", accountId = 1, toAccountId = 2, carryOver = true,
         )
         val s = snapshot.copy(accounts = accounts, pots = listOf(pot), transactions = listOf(tx))
         val back = BackupManager.fromJson(BackupManager.toJson(s))

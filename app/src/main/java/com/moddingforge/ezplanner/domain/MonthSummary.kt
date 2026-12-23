@@ -8,6 +8,23 @@ import com.moddingforge.ezplanner.data.db.TxKind
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** Month a booking counts in: its own, or the next one for money taken out of a pot for the next month. */
+val TransactionEntity.countedMonth: YearMonth
+    get() = YearMonth.from(date).let { if (kind == TxKind.FROM_POT && carryOver) it.plusMonths(1) else it }
+
+/** Paid from the money carried over from last month, so it does not reduce what is left of this one. */
+val TransactionEntity.paidFromCarryOver: Boolean
+    get() = carryOver && (kind == TxKind.EXPENSE || kind == TxKind.TO_POT)
+
+/**
+ * What the bookings counted in a month took from the carry-over. Money taken out of a pot for the month
+ * is used first: it already counts in the month, so with both switches on it must not count twice.
+ */
+private fun fromCarryOver(counted: List<TransactionEntity>, fx: Fx): Long {
+    val takenOut = counted.filter { it.kind == TxKind.FROM_POT && it.carryOver }.sumOf { fx.toBase(it) }
+    return (counted.filter { it.paidFromCarryOver }.sumOf { fx.toBase(it) } - takenOut).coerceAtLeast(0)
+}
+
 data class TypeAmount(val type: ExpenseTypeEntity?, val cents: Long)
 
 data class CategoryAmount(val category: CategoryEntity?, val cents: Long)
@@ -29,13 +46,15 @@ data class MonthSummary(
     val toPots: Long,
     /** Pots -> account (withdrawing savings, being repaid, borrowing). */
     val fromPots: Long,
+    /** Part of the expenses and saving that was paid from last month's money (beyond [fromPots]). */
+    val fromCarryOver: Long = 0,
 ) {
     val incomeTotal: Long get() = incomeRegular + incomeOther
     val expensesTotal: Long get() = expensesByType.sumOf { it.cents }
     val invested: Long get() = investedByType.sumOf { it.cents }
     val savedNet: Long get() = toPots - fromPots + invested
-    /** What is left after expenses and saving. */
-    val net: Long get() = incomeTotal - expensesTotal - savedNet
+    /** What is left of this month's money after expenses and saving. */
+    val net: Long get() = incomeTotal - expensesTotal - savedNet + fromCarryOver
 }
 
 object MonthSummaryCalculator {
@@ -46,7 +65,7 @@ object MonthSummaryCalculator {
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         fx: Fx = Fx.current,
-    ): MonthSummary = summarize(all.filter { YearMonth.from(it.date) == month }, types, categories, fx)
+    ): MonthSummary = summarize(all.filter { it.countedMonth == month }, types, categories, fx)
 
     fun calculate(
         from: LocalDate,
@@ -91,13 +110,15 @@ object MonthSummaryCalculator {
                 .sumOf { fx.toBase(it) },
             toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { fx.toBase(it) },
             fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { fx.toBase(it) },
+            fromCarryOver = fromCarryOver(list, fx),
         )
     }
 }
 
 /**
  * How the account balance (all accounts, base currency) got from the end of the previous month to
- * the end of the month: [carriedOver] + [net] + [adjustments] + [exchange] = [end].
+ * the end of the month: [carriedOver] - [takenOutBefore] - [paidFromCarryOver] + [net] + [takenOutForNext] +
+ * [adjustments] + [exchange] = [end].
  */
 data class BalanceCarry(
     /** Balance at the end of the previous month. */
@@ -110,6 +131,12 @@ data class BalanceCarry(
     val exchange: Long,
     /** Balance at the end of the month. */
     val end: Long,
+    /** Taken out of pots last month for this one: part of [carriedOver] that counts in [net]. */
+    val takenOutBefore: Long = 0,
+    /** Taken out of pots this month for the next one: on the account, but not in [net]. */
+    val takenOutForNext: Long = 0,
+    /** Spent, invested or saved from [carriedOver] instead of this month's money. */
+    val paidFromCarryOver: Long = 0,
 ) {
     companion object {
         /** [all] must contain every booking up to the end of [month], not only those of the month. */
@@ -118,9 +145,21 @@ data class BalanceCarry(
             val (corrections, flows) = inMonth.partition { it.kind == TxKind.ADJUSTMENT }
             val start = Ledger.accountBalance(all, month.minusMonths(1).atEndOfMonth(), fx)
             val end = Ledger.accountBalance(all, month.atEndOfMonth(), fx)
-            val net = flows.sumOf { Ledger.baseDelta(it, fx) }
+            val moved = flows.sumOf { Ledger.baseDelta(it, fx) }
             val adjustments = corrections.sumOf { Ledger.baseDelta(it, fx) }
-            return BalanceCarry(start, net, adjustments, end - start - net - adjustments, end)
+            val before = all.filter { it.countedMonth == month && YearMonth.from(it.date) != month }.sumOf { fx.toBase(it) }
+            val forNext = flows.filter { it.countedMonth != month }.sumOf { fx.toBase(it) }
+            val paid = fromCarryOver(all.filter { it.countedMonth == month }, fx)
+            return BalanceCarry(
+                carriedOver = start,
+                net = moved + before - forNext + paid,
+                adjustments = adjustments,
+                exchange = end - start - moved - adjustments,
+                end = end,
+                takenOutBefore = before,
+                takenOutForNext = forNext,
+                paidFromCarryOver = paid,
+            )
         }
     }
 }

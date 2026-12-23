@@ -103,6 +103,14 @@
     <string name="analytics_balance_carried_over">Reporté du mois précédent</string>
     <string name="analytics_balance_net">Reste de ce mois</string>
     <string name="analytics_balance_net_hint">Ce mois uniquement, sans le montant reporté.</string>
+    <string name="analytics_paid_from_carry">Payé avec le report</string>
+    <string name="analytics_carry_counted_above">Retiré pour ce mois</string>
+    <string name="analytics_carry_spent">Dont dépensé</string>
+    <!-- %s = name of the next month -->
+    <string name="analytics_taken_out_for">Retiré pour %s</string>
+    <string name="history_from_carry">avec le report</string>
+    <!-- %s = month name -->
+    <string name="history_for_month">pour %s</string>
     <string name="analytics_balance_exchange">Écarts de change</string>
     <string name="analytics_balance_end">Solde fin %s</string>
     <string name="analytics_monthly_budget">Budget mensuel</string>
@@ -211,6 +219,12 @@
     <string name="booking_default_title_transfer">Virement interne %1$s → %2$s</string>
     <string name="booking_default_title_pot">%1$s : %2$s</string>
     <string name="booking_negative_hint">Négatif pour une déduction</string>
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month">Utiliser en %s</string>
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month_hint">L\'argent est tout de suite sur le compte, mais ne compte dans les analyses qu\'en %s.</string>
+    <string name="booking_carry_pay">Payer avec le report du mois précédent</string>
+    <string name="booking_carry_pay_hint">Ne réduit pas le « Reste de ce mois ».</string>
     <string name="booking_planned_hint">Prévu : compté dans le solde seulement à partir du %s.</string>
     <string name="booking_submit">Saisir</string>
     <string name="booking_from_order">Issue de l\'ordre permanent « %1$s » (échéance le %2$s). Les modifications ne concernent que cette opération.</string>

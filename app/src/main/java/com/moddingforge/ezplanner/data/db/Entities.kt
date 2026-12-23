@@ -185,4 +185,9 @@ data class TransactionEntity(
      * (its currency). Null = converted at the booking day's rate.
      */
     val toAmountCents: Long? = null,
+    /**
+     * Money carried from one month into the next. FROM_POT: taken out for the next month, counts there.
+     * EXPENSE, TO_POT: paid from what was carried over, not from this month's money.
+     */
+    @ColumnInfo(defaultValue = "0") val carryOver: Boolean = false,
 )

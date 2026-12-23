@@ -2,6 +2,7 @@ package com.moddingforge.ezplanner.ui.screens.booking
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -52,8 +55,22 @@ import com.moddingforge.ezplanner.ui.formatDate
 import com.moddingforge.ezplanner.ui.i18n.Builtins
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
 import com.moddingforge.ezplanner.ui.i18n.localized
+import com.moddingforge.ezplanner.ui.monthName
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
+
+/** The hint only appears once it is on, to keep the form short. */
+@Composable
+private fun CarryOverSwitch(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+        if (checked) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 /** Form state; a ViewModel so it survives rotation. */
 class TxForm : ViewModel() {
@@ -66,6 +83,7 @@ class TxForm : ViewModel() {
     var date by mutableStateOf(LocalDate.now())
     var note by mutableStateOf("")
     var cls by mutableStateOf(Classification())
+    var carryOver by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
 }
 
@@ -100,6 +118,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.received = tx.toAmountCents?.let { Money.toInput(it, Fx.current.currencyOf(tx.toAccountId)) }.orEmpty()
             form.date = tx.date
             form.note = tx.note
+            form.carryOver = tx.carryOver
             form.cls = Classification.of(
                 tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId,
                 accountId = tx.accountId, toAccountId = tx.toAccountId,
@@ -174,6 +193,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             accountId = if (isAdjustment) base.accountId else cls.accountId,
             toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
             toAmountCents = if (kind == TxKind.TRANSFER) received else null,
+            carryOver = form.carryOver && kind in listOf(TxKind.EXPENSE, TxKind.TO_POT, TxKind.FROM_POT),
         )
         scope.launch {
             repo.saveTransaction(tx)
@@ -209,7 +229,11 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             if (!isAdjustment) {
                 ClassificationFields(
                     value = form.cls,
-                    onChange = { form.cls = it },
+                    onChange = {
+                        // The switch means something else for another kind.
+                        if (it.kind != form.cls.kind) form.carryOver = false
+                        form.cls = it
+                    },
                     types = types,
                     categories = categories,
                     pots = pots,
@@ -253,6 +277,20 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (kind == TxKind.FROM_POT) {
+                val next = YearMonth.from(form.date).plusMonths(1).monthName()
+                CarryOverSwitch(
+                    stringResource(R.string.booking_carry_for_month, next),
+                    stringResource(R.string.booking_carry_for_month_hint, next),
+                    form.carryOver,
+                ) { form.carryOver = it }
+            } else if (kind == TxKind.EXPENSE || kind == TxKind.TO_POT) {
+                CarryOverSwitch(
+                    stringResource(R.string.booking_carry_pay),
+                    stringResource(R.string.booking_carry_pay_hint),
+                    form.carryOver,
+                ) { form.carryOver = it }
             }
             OutlinedTextField(
                 value = form.note,

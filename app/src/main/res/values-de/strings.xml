@@ -102,6 +102,14 @@
     <string name="analytics_balance_carried_over">Übernommen vom Vormonat</string>
     <string name="analytics_balance_net">Übrig in diesem Monat</string>
     <string name="analytics_balance_net_hint">Nur dieser Monat, ohne den Übertrag vom Vormonat.</string>
+    <string name="analytics_paid_from_carry">Aus Übertrag bezahlt</string>
+    <string name="analytics_carry_counted_above">Für diesen Monat entnommen</string>
+    <string name="analytics_carry_spent">Davon ausgegeben</string>
+    <!-- %s = name of the next month -->
+    <string name="analytics_taken_out_for">Für %s entnommen</string>
+    <string name="history_from_carry">aus Übertrag</string>
+    <!-- %s = month name -->
+    <string name="history_for_month">für %s</string>
     <string name="analytics_balance_exchange">Kursdifferenzen</string>
     <string name="analytics_balance_end">Kontostand Ende %s</string>
     <string name="analytics_monthly_budget">Monatsbudget</string>
@@ -210,6 +218,12 @@
     <string name="booking_default_title_transfer">Umbuchung %1$s → %2$s</string>
     <string name="booking_default_title_pot">%1$s: %2$s</string>
     <string name="booking_negative_hint">Negativ für Abzug</string>
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month">Für %s verwenden</string>
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month_hint">Das Geld ist sofort auf dem Konto, zählt in der Auswertung aber erst im %s.</string>
+    <string name="booking_carry_pay">Aus Übertrag vom Vormonat bezahlen</string>
+    <string name="booking_carry_pay_hint">Verringert „Übrig in diesem Monat“ nicht.</string>
     <string name="booking_planned_hint">Geplant: zählt erst ab dem %s zum Kontostand.</string>
     <string name="booking_submit">Buchen</string>
     <string name="booking_from_order">Aus Dauerauftrag „%1$s“ (fällig am %2$s). Änderungen gelten nur für diese Buchung.</string>

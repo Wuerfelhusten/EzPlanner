@@ -195,7 +195,7 @@ class EzRepository(
                     }
                     last != null -> {
                         val date = last.dueDate ?: last.date
-                        txDao.update(order.toTransaction(date).copy(id = last.id, date = last.date, note = last.note))
+                        txDao.update(order.toTransaction(date).copy(id = last.id, date = last.date, note = last.note, carryOver = last.carryOver))
                         order.copy(nextIndex = old!!.nextIndex)
                     }
                     scheduleChanged -> order.copy(nextIndex = Schedule.indexAfter(order, txDao.lastDueDate(order.id)))

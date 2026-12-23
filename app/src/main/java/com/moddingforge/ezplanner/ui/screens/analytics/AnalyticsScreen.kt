@@ -50,6 +50,7 @@ import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.MonthSummaryCalculator
 import com.moddingforge.ezplanner.domain.SankeyBuilder
 import com.moddingforge.ezplanner.domain.Schedule
+import com.moddingforge.ezplanner.domain.countedMonth
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.AmountRow
 import com.moddingforge.ezplanner.ui.components.BarGroup
@@ -113,7 +114,7 @@ fun AnalyticsScreen() {
         }
     }
     val sankey = remember(all, types, categories, month, sankeyYear, sankeyByCategory) {
-        val list = if (sankeyYear) all.filter { it.date.year == month.year } else all.filter { YearMonth.from(it.date) == month }
+        val list = if (sankeyYear) all.filter { it.countedMonth.year == month.year } else all.filter { it.countedMonth == month }
         SankeyBuilder.build(list, types, categories, sankeyByCategory)
     }
     val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent)
@@ -186,6 +187,7 @@ fun AnalyticsScreen() {
                 AmountRow(stringResource(R.string.analytics_income), summary.incomeTotal, indent = true)
                 AmountRow(stringResource(R.string.analytics_expenses), -summary.expensesTotal, indent = true, signed = true)
                 AmountRow(stringResource(R.string.analytics_saved), -summary.savedNet, indent = true, signed = true)
+                if (summary.fromCarryOver != 0L) AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, indent = true, signed = true)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 AmountRow(
                     stringResource(R.string.analytics_left_over),
@@ -212,6 +214,11 @@ fun AnalyticsScreen() {
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver)
+                if (balance.takenOutBefore != 0L) AmountRow(stringResource(R.string.analytics_carry_counted_above), -balance.takenOutBefore, indent = true, signed = true)
+                if (balance.paidFromCarryOver != 0L) AmountRow(stringResource(R.string.analytics_carry_spent), -balance.paidFromCarryOver, indent = true, signed = true)
+                if (balance.takenOutForNext != 0L) {
+                    AmountRow(stringResource(R.string.analytics_taken_out_for, month.plusMonths(1).monthName()), balance.takenOutForNext, signed = true)
+                }
                 if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, signed = true)
                 if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, signed = true)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)

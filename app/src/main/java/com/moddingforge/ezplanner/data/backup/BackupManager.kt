@@ -53,7 +53,7 @@ data class BackupFile(
 
 @Serializable data class BSettings(
     val monthlyBudgetCents: Long, val warnPercent: Int, val baseCurrency: String = "EUR",
-    /** Month ("2026-12") -> budget from then on. Missing in backups before 2.9.0. */
+    /** Month ("2026-12") -> budget from then on. Missing in backups before 2.9.1. */
     val budgetChanges: Map<String, Long> = emptyMap(),
 )
 
@@ -88,7 +88,7 @@ data class BackupFile(
     val expenseTypeId: Long? = null, val categoryId: Long? = null, val incomeType: String? = null,
     val potId: Long? = null, val standingOrderId: Long? = null, val dueDate: String? = null,
     val accountId: Long = DefaultData.MAIN_ACCOUNT, val toAccountId: Long? = null, val autoKey: String? = null,
-    val toAmountCents: Long? = null,
+    val toAmountCents: Long? = null, val carryOver: Boolean = false,
 )
 
 /**
@@ -135,7 +135,7 @@ object BackupManager {
                 BTransaction(
                     it.id, it.date.toString(), it.amountCents, it.kind.name, it.title, it.note, it.expenseTypeId,
                     it.categoryId, it.incomeType?.name, it.potId, it.standingOrderId, it.dueDate?.toString(),
-                    it.accountId, it.toAccountId, it.autoKey, it.toAmountCents,
+                    it.accountId, it.toAccountId, it.autoKey, it.toAmountCents, it.carryOver,
                 )
             },
             accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived, it.currency) },
@@ -178,7 +178,7 @@ object BackupManager {
                         it.id, LocalDate.parse(it.date), it.amountCents, TxKind.valueOf(it.kind), it.title, it.note,
                         it.expenseTypeId, it.categoryId, it.incomeType?.let(IncomeType::valueOf), it.potId,
                         it.standingOrderId, it.dueDate?.let(LocalDate::parse), it.accountId, it.toAccountId, it.autoKey,
-                        it.toAmountCents,
+                        it.toAmountCents, it.carryOver,
                     )
                 },
                 settings = Settings(

@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AccountEntity::class,
         ExchangeRateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -35,7 +35,7 @@ abstract class EzDatabase : RoomDatabase() {
         fun create(context: Context): EzDatabase =
             Room.databaseBuilder(context, EzDatabase::class.java, "ezplanner.db")
                 .addCallback(SeedCallback)
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
                 .build()
     }
 }
@@ -89,6 +89,13 @@ private object Migration4To5 : Migration(4, 5) {
             "CREATE TABLE IF NOT EXISTS `exchange_rates` (`date` INTEGER NOT NULL, `currency` TEXT NOT NULL, " +
                 "`perEur` REAL NOT NULL, PRIMARY KEY(`date`, `currency`))",
         )
+    }
+}
+
+/** 2.9.1: money carried into the next month. */
+private object Migration5To6 : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN carryOver INTEGER NOT NULL DEFAULT 0")
     }
 }
 

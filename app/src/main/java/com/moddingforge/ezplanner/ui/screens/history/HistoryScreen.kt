@@ -61,6 +61,7 @@ import com.moddingforge.ezplanner.domain.Formats
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
+import com.moddingforge.ezplanner.domain.countedMonth
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.components.ColorDot
@@ -71,6 +72,7 @@ import com.moddingforge.ezplanner.ui.formatDayHeader
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
 import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
+import com.moddingforge.ezplanner.ui.monthName
 import com.moddingforge.ezplanner.ui.theme.Ez
 import kotlinx.coroutines.launch
 import java.time.YearMonth
@@ -266,6 +268,12 @@ private fun HistoryItem(
         TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name?.let { localized(it) }, tx.kind.label())
         TxKind.ADJUSTMENT -> listOf(tx.kind.label())
         TxKind.TRANSFER -> listOf("${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}")
+    }.let { parts ->
+        when {
+            !tx.carryOver -> parts
+            tx.kind == TxKind.FROM_POT -> parts + stringResource(R.string.history_for_month, tx.countedMonth.monthName())
+            else -> parts + stringResource(R.string.history_from_carry)
+        }
     }.let { parts ->
         // With several accounts, show on which account it happened.
         if (accounts.size > 1 && tx.kind != TxKind.TRANSFER && tx.kind != TxKind.POT_ADJUSTMENT) parts + listOfNotNull(accountName(tx.accountId)) else parts

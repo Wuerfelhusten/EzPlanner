@@ -44,7 +44,7 @@ class BudgetPlanTest {
         val s = Snapshot(DefaultData.expenseTypes, emptyList(), emptyList(), emptyList(), emptyList(), Settings(budget = p))
         val text = BackupManager.toJson(s)
         assertEquals(p, BackupManager.fromJson(text).settings.budget)
-        // Backups before 2.9.0 only have the one budget.
+        // Backups before 2.9.1 only have the one budget.
         val old = text.replace(Regex(",\\s*\"budgetChanges\": \\{[^}]*\\}"), "")
         assertEquals(BudgetPlan(50000), BackupManager.fromJson(old).settings.budget)
     }
@@ -58,6 +58,32 @@ class BudgetPlanTest {
         val plan = BudgetPlan(50000, mapOf(dec to 40000L))
         val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, plan, nov, LocalDate.parse("2026-12-20"))
         assertEquals(listOf("budget-debt:2026-12" to 5000L), entries.map { it.key to it.amountCents })
+    }
+
+    private fun saving(kind: TxKind, date: String, carry: Boolean) = TransactionEntity(
+        date = LocalDate.parse(date), amountCents = 51500, kind = kind, title = "", carryOver = carry,
+        expenseTypeId = if (kind == TxKind.EXPENSE) DefaultData.TYPE_INVEST else null, potId = if (kind == TxKind.EXPENSE) null else 1,
+    )
+
+    /** What is left per month (December, January), checked to add up to the balance. */
+    private fun left(all: List<TransactionEntity>) = listOf(dec, jan).map { m ->
+        val b = BalanceCarry.of(m, all)
+        assertEquals(MonthSummaryCalculator.calculate(m, all, DefaultData.expenseTypes, emptyList()).net, b.net)
+        assertEquals(b.end, b.carriedOver - b.takenOutBefore - b.paidFromCarryOver + b.net + b.takenOutForNext + b.adjustments + b.exchange)
+        assertEquals(0L, b.exchange)
+        b.net
+    }
+
+    @Test
+    fun `money taken out for next month or paid from the carry-over`() {
+        val take = TxKind.FROM_POT
+        val invest = TxKind.EXPENSE
+        assertEquals(listOf(51500L, -51500L), left(listOf(saving(take, "2026-12-20", false), saving(invest, "2027-01-05", false))))
+        assertEquals(listOf(0L, 0L), left(listOf(saving(take, "2026-12-20", true), saving(invest, "2027-01-05", false))))
+        assertEquals(listOf(51500L, 0L), left(listOf(saving(take, "2026-12-20", false), saving(invest, "2027-01-05", true))))
+        // Both switches for the same money: counts once.
+        assertEquals(listOf(0L, 0L), left(listOf(saving(take, "2026-12-20", true), saving(invest, "2027-01-05", true))))
+        assertEquals(listOf(51500L, 0L), left(listOf(saving(take, "2026-12-20", false), saving(TxKind.TO_POT, "2027-01-05", true))))
     }
 
     @Test

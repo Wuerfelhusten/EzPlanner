@@ -111,6 +111,14 @@
     <string name="analytics_balance_carried_over">Carried over from last month</string>
     <string name="analytics_balance_net">Left over this month</string>
     <string name="analytics_balance_net_hint">This month only, without the amount carried over.</string>
+    <string name="analytics_paid_from_carry">Paid from last month’s money</string>
+    <string name="analytics_carry_counted_above">Taken out for this month</string>
+    <string name="analytics_carry_spent">Of which spent</string>
+    <!-- %s = name of the next month -->
+    <string name="analytics_taken_out_for">Taken out for %s</string>
+    <string name="history_from_carry">from last month’s money</string>
+    <!-- %s = month name -->
+    <string name="history_for_month">for %s</string>
     <string name="analytics_balance_exchange">Exchange rate differences</string>
     <!-- %s = month name, e.g. "December" -->
     <string name="analytics_balance_end">Balance at the end of %s</string>
@@ -230,6 +238,12 @@
     <string name="booking_default_title_pot">%1$s: %2$s</string>
     <string name="booking_negative_hint">Negative for a deduction</string>
     <!-- %s = date -->
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month">Use for %s</string>
+    <!-- %s = name of the next month -->
+    <string name="booking_carry_for_month_hint">The money is in the account right away, but only counts in the analytics in %s.</string>
+    <string name="booking_carry_pay">Pay from last month’s money</string>
+    <string name="booking_carry_pay_hint">Does not reduce “Left over this month”.</string>
     <string name="booking_planned_hint">Planned: counts toward the balance only from %s.</string>
     <string name="booking_submit">Add</string>
     <!-- %1$s = standing order title, %2$s = due date -->
