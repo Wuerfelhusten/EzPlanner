@@ -101,7 +101,7 @@
     <string name="analytics_balance">Kontostand</string>
     <string name="analytics_balance_carried_over">Übernommen vom Vormonat</string>
     <string name="analytics_balance_net">Übrig in diesem Monat</string>
-    <string name="analytics_balance_net_hint">Nur dieser Monat, ohne den Übertrag vom Vormonat.</string>
+
     <string name="analytics_paid_from_carry">Aus Übertrag bezahlt</string>
     <string name="analytics_carry_counted_above">Für diesen Monat entnommen</string>
     <string name="analytics_carry_spent">Davon ausgegeben</string>
@@ -134,6 +134,7 @@
 
     <!-- Money flow chart nodes -->
     <string name="analytics_sankey_other_income">Sonstiges Einkommen</string>
+    <string name="analytics_sankey_carry_over">Übertrag</string>
     <string name="analytics_sankey_from_account">Aus dem Konto</string>
     <string name="analytics_sankey_total">Gesamt</string>
     <string name="analytics_sankey_saving">Sparen &amp; Töpfe</string>
@@ -168,7 +169,6 @@
     <string name="analytics_changelog_version">Version %s</string>
 
     <!-- ===== booking ===== -->
-    <string name="booking_tab_title">Buchen</string>
     <string name="booking_action_expense">Ausgabe erfassen</string>
     <string name="booking_action_expense_sub">Einmalige Ausgabe: Budget, Fixkosten oder Sonderausgabe</string>
     <string name="booking_action_income">Einkommen erfassen</string>
@@ -181,8 +181,6 @@
     <string name="booking_set_balance">Kontostand setzen</string>
     <string name="booking_action_balance_sub_multi">Für ein Konto den echten Stand eintragen – Abweichung wird als Anpassung gebucht</string>
     <string name="booking_action_balance_sub">Aktuell %s – Abweichung wird als Anpassung gebucht</string>
-    <string name="booking_action_settings">Budget &amp; Einstellungen</string>
-    <string name="booking_action_settings_sub">Monatsbudget, Warnung, Ausgabentypen, Kategorien, Backup</string>
 
     <string name="booking_balance_in_app">Aktuell in der App: %s</string>
     <string name="booking_balance_actual">Tatsächlicher Kontostand</string>
@@ -238,6 +236,9 @@
     <string name="orders_fab">Dauerauftrag</string>
     <string name="orders_empty">Noch keine Daueraufträge. Lege z. B. Gehalt, Miete und Versicherungen an.</string>
     <string name="orders_per_month_title">Daueraufträge pro Monat umgerechnet</string>
+    <string name="orders_month_title">Daueraufträge im Monat</string>
+    <string name="orders_view_month">Nach Monat</string>
+    <string name="orders_view_average">Durchschnitt</string>
     <string name="orders_expenses">Ausgaben</string>
     <!-- %s = name of an expense type -->
     <string name="orders_of_which">Davon %s</string>
@@ -334,7 +335,6 @@
     <string name="overview_title">Übersicht</string>
     <string name="overview_customize">Übersicht anpassen</string>
     <string name="overview_settings">Einstellungen</string>
-    <string name="overview_fab_expense">Ausgabe</string>
     <string name="overview_savings_title">Spartöpfe</string>
     <string name="overview_savings_add">Spartopf hinzufügen</string>
     <string name="overview_debts_title">Schuldentöpfe</string>
@@ -367,8 +367,6 @@
     <string name="pots_archived">Archiviert</string>
     <string name="pots_no_account">ohne Konto</string>
     <string name="pots_adjust_without_account">%s (ohne Konto)</string>
-    <string name="pots_order_setup_debt">Dauerauftrag einrichten (z. B. monatliche Rate)</string>
-    <string name="pots_order_setup_savings">Dauerauftrag einrichten (z. B. monatlich sparen)</string>
     <string name="pots_orders_title">Daueraufträge</string>
     <string name="pots_next_due">nächste: %s</string>
     <string name="pots_paused">pausiert/beendet</string>
@@ -585,4 +583,40 @@
     <string name="settings_csv_income_regular">Regulär</string>
     <string name="settings_csv_income_other">Sonstiges</string>
     <string name="settings_csv_yes">ja</string>
+
+    <string name="common_more">Mehr</string>
+    <string name="common_details">Details anzeigen</string>
+    <string name="analytics_tab_summary">Zusammenfassung</string>
+    <string name="analytics_tab_charts">Diagramme</string>
+    <string name="history_search">Suchen</string>
+    <string name="history_search_hint">Alle Monate durchsuchen</string>
+    <string name="history_search_empty">Nichts gefunden.</string>
+    <!-- %d = number of settled debts -->
+    <string name="overview_settled">Beglichen (%d)</string>
+    <string name="settings_whats_new">Neuerungen</string>
+
+    <!-- Shown after an update: what is new and what is now somewhere else (ui/Highlights.kt) -->
+    <string name="highlight_new">Neu</string>
+    <string name="highlight_moved">Jetzt woanders</string>
+    <string name="highlight_show">Zeigen</string>
+    <string name="highlight_all_changes">Alle Änderungen</string>
+    <string name="highlight_again">Diese Übersicht findest du jederzeit unter Einstellungen → App.</string>
+    <string name="highlight_book_title">Buchen</string>
+    <string name="highlight_book_text">Öffnet sich über das Plus unten in der Mitte. Gedrückt halten erfasst direkt eine Ausgabe.</string>
+    <string name="highlight_settings_title">Budget &amp; Einstellungen</string>
+    <string name="highlight_settings_text">Über das Zahnrad oben rechts in der Übersicht.</string>
+    <string name="highlight_form_title">Titel, Notiz und Übertrag</string>
+    <string name="highlight_form_text">Beim Buchen unter „Mehr“. Dort sind auch „Aus Übertrag vom Vormonat bezahlen“ und „Für den nächsten Monat verwenden“.</string>
+    <string name="highlight_charts_title">Diagramme und Details der Auswertung</string>
+    <string name="highlight_charts_text">Geldfluss, Kategorien und die letzten 6 Monate haben einen eigenen Reiter. Einzelne Posten klappen beim Antippen auf.</string>
+    <string name="highlight_pot_title">Topf anpassen, Dauerauftrag, Archivieren</string>
+    <string name="highlight_pot_text">In einem Topf oben rechts im Menü mit den drei Punkten.</string>
+    <string name="highlight_search_title">Suche im Verlauf</string>
+    <string name="highlight_search_text">Findet Titel, Notizen, Kategorien, Töpfe und Beträge in allen Monaten.</string>
+    <string name="highlight_orders_title">Aufträge nach Monat</string>
+    <string name="highlight_orders_text">Zeigt die echten Abbuchungen des Monats. „Durchschnitt“ rechnet wie bisher auf den Monat um.</string>
+    <string name="highlight_carry_title">Geld für den nächsten Monat</string>
+    <string name="highlight_carry_text">Aus einem Topf entnehmen und erst im nächsten Monat zählen lassen.</string>
+    <string name="highlight_budget_title">Budget pro Monat</string>
+    <string name="highlight_budget_text">Eine Änderung gilt ab dem gewählten Monat, frühere Monate behalten ihr Budget.</string>
 </resources>

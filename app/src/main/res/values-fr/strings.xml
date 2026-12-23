@@ -102,7 +102,7 @@
     <string name="analytics_balance">Solde du compte</string>
     <string name="analytics_balance_carried_over">Reporté du mois précédent</string>
     <string name="analytics_balance_net">Reste de ce mois</string>
-    <string name="analytics_balance_net_hint">Ce mois uniquement, sans le montant reporté.</string>
+
     <string name="analytics_paid_from_carry">Payé avec le report</string>
     <string name="analytics_carry_counted_above">Retiré pour ce mois</string>
     <string name="analytics_carry_spent">Dont dépensé</string>
@@ -135,6 +135,7 @@
 
     <!-- Money flow chart nodes -->
     <string name="analytics_sankey_other_income">Autres revenus</string>
+    <string name="analytics_sankey_carry_over">Report</string>
     <string name="analytics_sankey_from_account">Depuis le compte</string>
     <string name="analytics_sankey_total">Total</string>
     <string name="analytics_sankey_saving">Épargne &amp; cagnottes</string>
@@ -169,7 +170,6 @@
     <string name="analytics_changelog_version">Version %s</string>
 
     <!-- ===== booking ===== -->
-    <string name="booking_tab_title">Saisir</string>
     <string name="booking_action_expense">Saisir une dépense</string>
     <string name="booking_action_expense_sub">Dépense ponctuelle : budget, charges fixes ou dépense exceptionnelle</string>
     <string name="booking_action_income">Saisir un revenu</string>
@@ -182,8 +182,6 @@
     <string name="booking_set_balance">Définir le solde</string>
     <string name="booking_action_balance_sub_multi">Saisir le solde réel d\'un compte – l\'écart est enregistré comme ajustement</string>
     <string name="booking_action_balance_sub">Actuellement %s – l\'écart est enregistré comme ajustement</string>
-    <string name="booking_action_settings">Budget et paramètres</string>
-    <string name="booking_action_settings_sub">Budget mensuel, alerte, types de dépense, catégories, sauvegarde</string>
 
     <string name="booking_balance_in_app">Actuellement dans l\'app : %s</string>
     <string name="booking_balance_actual">Solde réel</string>
@@ -239,6 +237,9 @@
     <string name="orders_fab">Ordre permanent</string>
     <string name="orders_empty">Aucun ordre permanent pour l\'instant. Ajoutez par ex. votre salaire, votre loyer et vos assurances.</string>
     <string name="orders_per_month_title">Ordres permanents ramenés au mois</string>
+    <string name="orders_month_title">Ordres permanents du mois</string>
+    <string name="orders_view_month">Par mois</string>
+    <string name="orders_view_average">Moyenne</string>
     <string name="orders_expenses">Dépenses</string>
     <!-- %s = name of an expense type -->
     <string name="orders_of_which">Dont %s</string>
@@ -337,7 +338,6 @@
     <string name="overview_title">Aperçu</string>
     <string name="overview_customize">Personnaliser l\'aperçu</string>
     <string name="overview_settings">Paramètres</string>
-    <string name="overview_fab_expense">Dépense</string>
     <string name="overview_savings_title">Cagnottes d\'épargne</string>
     <string name="overview_savings_add">Ajouter une cagnotte d\'épargne</string>
     <string name="overview_debts_title">Dettes</string>
@@ -370,8 +370,6 @@
     <string name="pots_archived">Archivée</string>
     <string name="pots_no_account">sans compte</string>
     <string name="pots_adjust_without_account">%s (sans compte)</string>
-    <string name="pots_order_setup_debt">Créer un ordre permanent (p. ex. mensualité)</string>
-    <string name="pots_order_setup_savings">Créer un ordre permanent (p. ex. épargne mensuelle)</string>
     <string name="pots_orders_title">Ordres permanents</string>
     <string name="pots_next_due">prochaine : %s</string>
     <string name="pots_paused">en pause/terminé</string>
@@ -592,4 +590,40 @@
     <string name="settings_csv_income_regular">Régulier</string>
     <string name="settings_csv_income_other">Autre</string>
     <string name="settings_csv_yes">oui</string>
+
+    <string name="common_more">Plus</string>
+    <string name="common_details">Afficher les détails</string>
+    <string name="analytics_tab_summary">Résumé</string>
+    <string name="analytics_tab_charts">Graphiques</string>
+    <string name="history_search">Rechercher</string>
+    <string name="history_search_hint">Rechercher dans tous les mois</string>
+    <string name="history_search_empty">Aucun résultat.</string>
+    <!-- %d = number of settled debts -->
+    <string name="overview_settled">Réglées (%d)</string>
+    <string name="settings_whats_new">Nouveautés</string>
+
+    <!-- Shown after an update: what is new and what is now somewhere else (ui/Highlights.kt) -->
+    <string name="highlight_new">Nouveau</string>
+    <string name="highlight_moved">Désormais ailleurs</string>
+    <string name="highlight_show">Voir</string>
+    <string name="highlight_all_changes">Toutes les modifications</string>
+    <string name="highlight_again">Vous retrouvez cet aperçu à tout moment dans Paramètres → App.</string>
+    <string name="highlight_book_title">Saisir une opération</string>
+    <string name="highlight_book_text">Avec le bouton plus en bas au centre. Un appui long saisit directement une dépense.</string>
+    <string name="highlight_settings_title">Budget et paramètres</string>
+    <string name="highlight_settings_text">Avec la roue dentée en haut à droite de l\'aperçu.</string>
+    <string name="highlight_form_title">Titre, note et report</string>
+    <string name="highlight_form_text">Sous « Plus » lors de la saisie, avec les options pour l\'argent reporté d\'un mois à l\'autre.</string>
+    <string name="highlight_charts_title">Graphiques et détails de l\'analyse</string>
+    <string name="highlight_charts_text">Les flux d\'argent, les catégories et les 6 derniers mois ont leur propre onglet. Touchez un poste pour le déplier.</string>
+    <string name="highlight_pot_title">Ajuster une cagnotte, ordre permanent, archiver</string>
+    <string name="highlight_pot_text">Dans une cagnotte, menu à trois points en haut à droite.</string>
+    <string name="highlight_search_title">Recherche dans l\'historique</string>
+    <string name="highlight_search_text">Trouve titres, notes, catégories, cagnottes et montants dans tous les mois.</string>
+    <string name="highlight_orders_title">Ordres par mois</string>
+    <string name="highlight_orders_text">Affiche les débits réels du mois. « Moyenne » ramène tout au mois comme avant.</string>
+    <string name="highlight_carry_title">Argent pour le mois suivant</string>
+    <string name="highlight_carry_text">Retirer de l\'argent d\'une cagnotte et ne le compter que le mois suivant.</string>
+    <string name="highlight_budget_title">Budget par mois</string>
+    <string name="highlight_budget_text">Une modification s\'applique à partir du mois choisi, les mois précédents gardent leur budget.</string>
 </resources>

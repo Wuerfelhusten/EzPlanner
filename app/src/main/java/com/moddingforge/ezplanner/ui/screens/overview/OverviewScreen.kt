@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +47,7 @@ import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
-import com.moddingforge.ezplanner.data.db.TxKind
+
 import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.BudgetState
 import com.moddingforge.ezplanner.domain.Ledger
@@ -119,17 +119,11 @@ fun OverviewScreen(nav: NavController) {
                 },
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { nav.navigate(Routes.newTransaction(TxKind.EXPENSE)) },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(stringResource(R.string.overview_fab_expense)) },
-            )
-        },
+
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             blocks.forEach { block ->
@@ -143,7 +137,7 @@ fun OverviewScreen(nav: NavController) {
                             month = month,
                             onOpen = { balanceDialogFor = it },
                         )
-                        OverviewBlock.BUDGET -> BudgetCard(month, budget, onSetBudget = { nav.navigate(Routes.SETTINGS) })
+                        OverviewBlock.BUDGET -> BudgetCard(month, budget, onSetBudget = { nav.navigate(Routes.settings("budget")) })
                         OverviewBlock.SAVINGS -> PotSection(
                             title = stringResource(R.string.overview_savings_title),
                             pots = savings,
@@ -313,7 +307,10 @@ private fun PotSection(
             }
         },
     ) {
-        pots.forEachIndexed { i, pot ->
+        // Settled debts are kept, but out of the way.
+        val (settled, open) = pots.partition { it.kind == PotKind.DEBT && (balances[it.id] ?: 0L) == 0L }
+        var showSettled by rememberSaveable { mutableStateOf(false) }
+        (if (showSettled) open + settled else open).forEachIndexed { i, pot ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
                 Modifier
@@ -321,6 +318,12 @@ private fun PotSection(
                     .clickable { onOpen(pot) }
                     .padding(vertical = 8.dp),
             ) { PotRow(pot, balances[pot.id] ?: 0) }
+        }
+        if (settled.isNotEmpty()) {
+            TextButton(onClick = { showSettled = !showSettled }) {
+                Icon(if (showSettled) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                Text(stringResource(R.string.overview_settled, settled.size))
+            }
         }
         TextButton(onClick = onAdd, modifier = Modifier.padding(top = 4.dp)) {
             Icon(Icons.Default.Add, null)
@@ -337,6 +340,7 @@ private fun signedForTotal(pot: PotEntity, balance: Long) =
 fun PotRow(pot: PotEntity, balance: Long) {
     val color = when {
         pot.kind == PotKind.SAVINGS -> MaterialTheme.colorScheme.onSurface
+        balance == 0L -> MaterialTheme.colorScheme.onSurfaceVariant
         pot.direction == DebtDirection.I_OWE -> Ez.money.expense
         else -> Ez.money.income
     }

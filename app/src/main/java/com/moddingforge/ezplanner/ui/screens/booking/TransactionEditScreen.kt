@@ -5,15 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -48,6 +51,7 @@ import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.actionLabelRes
 import com.moddingforge.ezplanner.ui.components.BackTopBar
+import com.moddingforge.ezplanner.ui.components.BottomActionButton
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.DateField
 import com.moddingforge.ezplanner.ui.components.MoneyField
@@ -85,6 +89,9 @@ class TxForm : ViewModel() {
     var cls by mutableStateOf(Classification())
     var carryOver by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
+    /** Title, note and carry-over are rarely needed and folded away for a new booking. */
+    var showMore by mutableStateOf(false)
+    var amountFocused = false
 }
 
 @Composable
@@ -110,6 +117,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                 return@LaunchedEffect
             }
             form.existing = tx
+            form.showMore = true
             form.title = tx.title
             form.amount = Money.toInput(
                 tx.amountCents,
@@ -129,6 +137,16 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     }
     LaunchedEffect(form.existing?.standingOrderId) {
         orderTitle = form.existing?.standingOrderId?.let { repo.getStandingOrder(it)?.title }
+    }
+
+    val scroll = rememberScrollState()
+    val amountFocus = remember { FocusRequester() }
+    // New booking: start typing the amount right away, but only once (not after coming back from another screen).
+    LaunchedEffect(Unit) {
+        if (id == 0L && !form.amountFocused) {
+            form.amountFocused = true
+            amountFocus.requestFocus()
+        }
     }
 
     val existing = form.existing
@@ -163,6 +181,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         val clsOk = isAdjustment || form.cls.isComplete(pots)
         if (!amountOk || !clsOk) {
             form.showErrors = true
+            scope.launch { scroll.animateScrollTo(0) }
             return
         }
         val cls = form.cls
@@ -209,13 +228,13 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                 }
             }
         },
+        bottomBar = { BottomActionButton(stringResource(if (existing != null) R.string.common_save else R.string.booking_submit), onClick = ::save) },
     ) { padding ->
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -226,7 +245,31 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!isAdjustment) {
+            val amountFields = @Composable {
+                MoneyField(
+                    value = form.amount,
+                    onValueChange = { form.amount = it },
+                    label = stringResource(R.string.common_amount),
+                    modifier = Modifier.focusRequester(amountFocus),
+                    allowNegative = signedAllowed,
+                    currency = currency,
+                    showError = form.showErrors,
+                    supportingText = if (signedAllowed) stringResource(R.string.booking_negative_hint) else null,
+                )
+                if (toCurrency != currency) {
+                    val estimate = Money.parse(form.amount, currency)?.let { fx.convert(it, currency, toCurrency, form.date) }
+                    MoneyField(
+                        value = form.received,
+                        onValueChange = { form.received = it },
+                        label = stringResource(R.string.booking_received, accountName(form.cls.toAccountId)),
+                        currency = toCurrency,
+                        supportingText = estimate?.let { stringResource(R.string.booking_received_hint, Money.format(it, toCurrency)) },
+                    )
+                }
+            }
+            if (isAdjustment) {
+                amountFields()
+            } else {
                 ClassificationFields(
                     value = form.cls,
                     onChange = {
@@ -241,35 +284,9 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     allowPotAdjustment = true,
                     showError = form.showErrors,
                     onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
+                    belowKind = amountFields,
                 )
             }
-            MoneyField(
-                value = form.amount,
-                onValueChange = { form.amount = it },
-                label = stringResource(R.string.common_amount),
-                allowNegative = signedAllowed,
-                currency = currency,
-                showError = form.showErrors,
-                supportingText = if (signedAllowed) stringResource(R.string.booking_negative_hint) else null,
-            )
-            if (toCurrency != currency) {
-                val estimate = Money.parse(form.amount, currency)?.let { fx.convert(it, currency, toCurrency, form.date) }
-                MoneyField(
-                    value = form.received,
-                    onValueChange = { form.received = it },
-                    label = stringResource(R.string.booking_received, accountName(form.cls.toAccountId)),
-                    currency = toCurrency,
-                    supportingText = estimate?.let { stringResource(R.string.booking_received_hint, Money.format(it, toCurrency)) },
-                )
-            }
-            OutlinedTextField(
-                value = form.title,
-                onValueChange = { form.title = it },
-                label = { Text(stringResource(R.string.common_title_optional)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
             DateField(form.date, { form.date = it }, stringResource(R.string.common_date))
             if (form.date.isAfter(LocalDate.now())) {
                 Text(
@@ -278,6 +295,19 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            TextButton(onClick = { form.showMore = !form.showMore }) {
+                Icon(if (form.showMore) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                Text(stringResource(R.string.common_more))
+            }
+            if (!form.showMore) return@Column
+            OutlinedTextField(
+                value = form.title,
+                onValueChange = { form.title = it },
+                label = { Text(stringResource(R.string.common_title_optional)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (kind == TxKind.FROM_POT) {
                 val next = YearMonth.from(form.date).plusMonths(1).monthName()
                 CarryOverSwitch(
@@ -299,12 +329,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(
-                onClick = ::save,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-            ) { Text(if (existing != null) stringResource(R.string.common_save) else stringResource(R.string.booking_submit)) }
+
         }
     }
 

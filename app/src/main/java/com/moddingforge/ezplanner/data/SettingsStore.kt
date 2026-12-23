@@ -49,6 +49,8 @@ data class Settings(
     val numberLocale: String = "",
     /** Currency of budget, pots, analytics and totals (ISO 4217). */
     val baseCurrency: String = "EUR",
+    /** Orders screen: spread yearly etc. orders over the months instead of showing the real month. */
+    val ordersAveraged: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -70,6 +72,7 @@ class SettingsStore(private val context: Context) {
     private val dateKey = stringPreferencesKey("date_pattern")
     private val numberKey = stringPreferencesKey("number_locale")
     private val baseCurrencyKey = stringPreferencesKey("base_currency")
+    private val ordersAveragedKey = booleanPreferencesKey("orders_averaged")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         val order = p[orderKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }.orEmpty()
@@ -90,6 +93,7 @@ class SettingsStore(private val context: Context) {
             datePattern = p[dateKey] ?: "",
             numberLocale = p[numberKey] ?: "",
             baseCurrency = p[baseCurrencyKey] ?: "EUR",
+            ordersAveraged = p[ordersAveragedKey] ?: false,
         )
     }
 
@@ -129,6 +133,10 @@ class SettingsStore(private val context: Context) {
             it[dateKey] = datePattern
             it[numberKey] = numberLocale
         }
+    }
+
+    suspend fun setOrdersAveraged(on: Boolean) {
+        context.dataStore.edit { it[ordersAveragedKey] = on }
     }
 
     suspend fun setBaseCurrency(code: String) {

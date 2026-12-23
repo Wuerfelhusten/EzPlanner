@@ -4,8 +4,9 @@ import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import java.time.YearMonth
 
-enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY }
+enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY }
 
 data class SankeyNode(
     val key: String,
@@ -34,6 +35,7 @@ data class SankeyData(val nodes: List<SankeyNode>, val links: List<SankeyLink>) 
  * Money flow of a period:
  *   income sources -> "Gesamt" -> expense types, saving, rest  (-> categories, optional).
  * If more goes out than comes in, the gap is shown as source "Aus dem Konto" (deficit).
+ * What was paid from last month's money has its own source, so it does not come out of the income.
  */
 object SankeyBuilder {
     fun build(
@@ -42,6 +44,8 @@ object SankeyBuilder {
         categories: List<CategoryEntity>,
         byCategory: Boolean,
         fx: Fx = Fx.current,
+        /** First month of the period: only its carry-over comes from outside the period. Null = one month. */
+        firstMonth: YearMonth? = null,
     ): SankeyData {
         val s = MonthSummaryCalculator.summarize(list, types, categories, fx)
         val nodes = mutableListOf<SankeyNode>()
@@ -57,7 +61,8 @@ object SankeyBuilder {
         val toPots = potNets.filter { it > 0 }.sum()
         val fromPots = -potNets.filter { it < 0 }.sum()
 
-        val inflow = s.incomeRegular + s.incomeOther + fromPots
+        val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx)
+        val inflow = s.incomeRegular + s.incomeOther + fromPots + carryOver
         val outflow = s.expensesTotal + s.invested + toPots
         fun source(key: String, role: SankeyRole, value: Long) {
             if (value <= 0) return
@@ -67,6 +72,7 @@ object SankeyBuilder {
         source("in:regular", SankeyRole.INCOME, s.incomeRegular)
         source("in:other", SankeyRole.OTHER_INCOME, s.incomeOther)
         source("in:pots", SankeyRole.FROM_POTS, fromPots)
+        source("in:carry", SankeyRole.CARRY_OVER, carryOver)
         source("in:deficit", SankeyRole.DEFICIT, outflow - inflow)
         if (links.isEmpty()) return SankeyData(emptyList(), emptyList())
         // "Gesamt", not "Einnahmen": it also contains money from pots and from the account.

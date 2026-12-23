@@ -15,7 +15,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import com.moddingforge.ezplanner.domain.matchesSearch
+import com.moddingforge.ezplanner.ui.i18n.Builtins
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -102,12 +115,35 @@ fun HistoryScreen(nav: NavController) {
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     // Sub-filter for expenses: an expense type id (>0) or a category id (<0, negated); 0 = none.
     var sub by rememberSaveable { mutableStateOf(0L) }
+    // Searching looks through all months.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    fun closeSearch() {
+        searching = false
+        query = ""
+    }
+    BackHandler(searching) { closeSearch() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val savingTypeIds = types.filter { it.countsAsSaving }.map { it.id }.toSet()
-    val inMonth = transactions.filter { YearMonth.from(it.date) == month }
+    fun texts(tx: TransactionEntity): List<String?> {
+        fun name(stored: String?) = stored?.let { Builtins.localize(context, it) }
+        return listOf(
+            tx.displayTitle(context),
+            tx.note,
+            name(categories.firstOrNull { it.id == tx.categoryId }?.name),
+            name(types.firstOrNull { it.id == tx.expenseTypeId }?.name),
+            name(pots.firstOrNull { it.id == tx.potId }?.name),
+            Money.format(tx.amountCents, if (tx.kind == TxKind.POT_ADJUSTMENT) Fx.current.base else Fx.current.currencyOf(tx.accountId)),
+        )
+    }
+    val inMonth = if (searching && query.isNotBlank()) {
+        transactions.filter { matchesSearch(query, texts(it)) }
+    } else {
+        transactions.filter { YearMonth.from(it.date) == month }
+    }
     val visible = inMonth
         .filter { tx ->
             // Types that count as saving (Investieren) belong to the saving filter.
@@ -142,9 +178,43 @@ fun HistoryScreen(nav: NavController) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.history_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (searching) {
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        TextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text(stringResource(R.string.history_search_hint)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        )
+                    } else {
+                        Text(stringResource(R.string.history_title))
+                    }
+                },
+                actions = {
+                    if (searching) {
+                        IconButton(onClick = ::closeSearch) { Icon(Icons.Default.Close, stringResource(R.string.common_close)) }
+                    } else {
+                        IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.history_search)) }
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { MonthSwitcher(month, { month = it }, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) },
+        bottomBar = {
+            if (!searching || query.isBlank()) MonthSwitcher(month, { month = it }, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             LazyRow(
@@ -198,7 +268,7 @@ fun HistoryScreen(nav: NavController) {
             }
 
             if (visible.isEmpty()) {
-                EmptyHint(stringResource(R.string.history_empty))
+                EmptyHint(stringResource(if (searching && query.isNotBlank()) R.string.history_search_empty else R.string.history_empty))
             }
             val byDay = visible.groupBy { it.date }
             LazyColumn(

@@ -14,17 +14,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.moddingforge.ezplanner.R
+import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
@@ -49,24 +53,27 @@ import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.components.AmountRow
 import com.moddingforge.ezplanner.ui.components.EmptyHint
 import com.moddingforge.ezplanner.ui.components.HSpace
+import com.moddingforge.ezplanner.ui.components.MonthSwitcher
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.formatDate
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
 import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.label
 import com.moddingforge.ezplanner.ui.theme.Ez
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 
 private enum class Sort(@StringRes val label: Int) { AMOUNT(R.string.common_amount), NAME(R.string.orders_sort_name), DUE(R.string.orders_due) }
 
 /** One block of the list: income, one per expense type, saving, stopped. */
 private data class Section(val key: String, val title: String, val orders: List<StandingOrderEntity>, val showPerMonth: Boolean = true)
 
-/** Monthly equivalent: a yearly 120 € order counts as 10 € per month. */
 /** Amount in the main currency at today's rate (sums over accounts in different currencies). */
 private fun StandingOrderEntity.baseAmount(): Long =
     Fx.current.toBase(amountCents, Fx.current.currencyOf(accountId), java.time.LocalDate.now())
 
+/** Monthly equivalent: a yearly 120 € order counts as 10 € per month. */
 private fun List<StandingOrderEntity>.perMonth(): Long = sumOf { it.baseAmount() / it.interval.months }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +88,9 @@ fun OrdersScreen(nav: NavController) {
     val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     fun accountName(id: Long?) = accounts.firstOrNull { it.id == id }?.name.orEmpty()
     var sort by rememberSaveable { mutableStateOf(Sort.AMOUNT) }
+    val settings by repo.settings.collectAsStateWithLifecycle(Settings())
+    val scope = rememberCoroutineScope()
+    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
 
     val comparator: Comparator<StandingOrderEntity> = when (sort) {
@@ -115,27 +125,37 @@ fun OrdersScreen(nav: NavController) {
         .filter { it.standingOrderId == null && it.dueDate == null && it.date.isAfter(today) }
         .sortedBy { it.date }
 
-    val income = running.filter { it.kind == TxKind.INCOME }.perMonth()
     val savingTypes = types.filter { it.countsAsSaving }
     val savingTypeIds = savingTypes.map { it.id }.toSet()
-    val intoPots = running.filter { it.kind == TxKind.TO_POT }.perMonth() - running.filter { it.kind == TxKind.FROM_POT }.perMonth()
-    val saving = intoPots + expenses.filter { it.expenseTypeId in savingTypeIds }.perMonth()
-    val expenseTotal = expenses.filter { it.expenseTypeId !in savingTypeIds }.perMonth()
+
+    // Two views: what is really booked in a month, or everything spread evenly over the months.
+    val averaged = settings.ordersAveraged
+    val inMonth = remember(month, transactions, orders) { Schedule.ofMonth(month, transactions, orders) }
+    fun total(kind: TxKind, type: (Long?) -> Boolean = { true }): Long =
+        if (averaged) running.filter { it.kind == kind && type(it.expenseTypeId) }.perMonth()
+        else inMonth.filter { it.kind == kind && type(it.expenseTypeId) }.sumOf { Fx.current.toBase(it) }
+    val income = total(TxKind.INCOME)
+    val saving = total(TxKind.TO_POT) - total(TxKind.FROM_POT) + total(TxKind.EXPENSE) { it in savingTypeIds }
+    val expenseTotal = total(TxKind.EXPENSE) { it !in savingTypeIds }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.orders_title)) }) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { nav.navigate(Routes.newOrder()) },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(stringResource(R.string.orders_fab)) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.orders_title)) },
+                actions = {
+                    TextButton(onClick = { nav.navigate(Routes.newOrder()) }) {
+                        Icon(Icons.Default.Add, null)
+                        HSpace(4)
+                        Text(stringResource(R.string.orders_fab))
+                    }
+                },
             )
         },
     ) { padding ->
         LazyColumn(
             Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (orders.isEmpty() && plannedOnce.isEmpty()) {
@@ -143,16 +163,21 @@ fun OrdersScreen(nav: NavController) {
             }
             if (orders.isNotEmpty()) {
                 item {
-                    SectionCard(title = stringResource(R.string.orders_per_month_title)) {
+                    SectionCard(title = stringResource(if (averaged) R.string.orders_per_month_title else R.string.orders_month_title)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(!averaged, { scope.launch { repo.setOrdersAveraged(false) } }, { Text(stringResource(R.string.orders_view_month)) })
+                            FilterChip(averaged, { scope.launch { repo.setOrdersAveraged(true) } }, { Text(stringResource(R.string.orders_view_average)) })
+                        }
+                        if (!averaged) MonthSwitcher(month, { month = it })
                         AmountRow(stringResource(R.string.kind_income), income, color = Ez.money.income)
                         AmountRow(stringResource(R.string.orders_expenses), -expenseTotal, signed = true, color = Ez.money.expense)
                         types.filter { !it.countsAsSaving }.forEach { t ->
-                            val v = expenses.filter { it.expenseTypeId == t.id }.perMonth()
+                            val v = total(TxKind.EXPENSE) { it == t.id }
                             if (v > 0) AmountRow(stringResource(R.string.orders_of_which, localized(t.name)), -v, signed = true, indent = true)
                         }
                         AmountRow(stringResource(R.string.orders_saving), -saving, signed = true, color = Ez.money.transfer)
                         savingTypes.forEach { t ->
-                            val v = expenses.filter { it.expenseTypeId == t.id }.perMonth()
+                            val v = total(TxKind.EXPENSE) { it == t.id }
                             if (v > 0) AmountRow(stringResource(R.string.orders_of_which, localized(t.name)), -v, signed = true, indent = true)
                         }
                         AmountRow(stringResource(R.string.orders_left_over), income - expenseTotal - saving, emphasized = true, signed = true)
@@ -175,8 +200,10 @@ fun OrdersScreen(nav: NavController) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
                         Text(section.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (section.showPerMonth) {
+                            val ids = section.orders.map { it.id }.toSet()
                             Text(
-                                stringResource(R.string.orders_per_month, Money.format(section.orders.perMonth())),
+                                if (averaged) stringResource(R.string.orders_per_month, Money.format(section.orders.perMonth()))
+                                else Money.format(inMonth.filter { it.standingOrderId in ids }.sumOf { Fx.current.toBase(it) }),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -184,27 +211,23 @@ fun OrdersScreen(nav: NavController) {
                     }
                 }
                 // Within a section: one block per interval (monthly first), each sorted.
+                val onlyMonthly = section.orders.all { it.interval == Interval.MONTHLY }
                 Interval.entries.forEach { interval ->
                     val inInterval = section.orders.filter { it.interval == interval }.sortedWith(comparator)
                     if (inInterval.isEmpty()) return@forEach
-                    item(key = "i-${section.key}-$interval") {
-                        Row(Modifier.fillMaxWidth().padding(top = 4.dp, start = 4.dp, end = 4.dp)) {
-                            Text(
-                                interval.label(),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                Money.format(inInterval.sumOf { it.baseAmount() }),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    // Monthly is the normal case and needs no heading of its own.
+                    if (!onlyMonthly) item(key = "i-${section.key}-$interval") {
+                        Text(
+                            interval.label(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                        )
                     }
                     items(inInterval, key = { it.id }) { order ->
                         OrderItem(
                             order,
+                            showAverage = averaged,
                             isSaving = order.kind == TxKind.EXPENSE && order.expenseTypeId in savingTypeIds,
                             subtitleExtra = when (order.kind) {
                                 TxKind.EXPENSE -> categories.firstOrNull { it.id == order.categoryId }?.name?.let { localized(it) }
@@ -267,7 +290,7 @@ fun OrdersScreen(nav: NavController) {
 }
 
 @Composable
-private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExtra: String?, onClick: () -> Unit) {
+private fun OrderItem(order: StandingOrderEntity, showAverage: Boolean, isSaving: Boolean, subtitleExtra: String?, onClick: () -> Unit) {
     val positive = order.kind == TxKind.INCOME || order.kind == TxKind.FROM_POT
     val cur = Fx.current.currencyOf(order.accountId)
     val next = Schedule.nextDueDate(order)
@@ -298,7 +321,7 @@ private fun OrderItem(order: StandingOrderEntity, isSaving: Boolean, subtitleExt
                     style = MaterialTheme.typography.titleMedium,
                     color = color,
                 )
-                if (order.interval != Interval.MONTHLY && next != null) {
+                if (showAverage && order.interval != Interval.MONTHLY && next != null) {
                     Text(
                         stringResource(R.string.orders_approx_per_month, Money.format(order.amountCents / order.interval.months, cur)),
                         style = MaterialTheme.typography.bodySmall,

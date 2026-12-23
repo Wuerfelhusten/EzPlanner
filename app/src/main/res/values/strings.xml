@@ -110,7 +110,7 @@
     <string name="analytics_balance">Account balance</string>
     <string name="analytics_balance_carried_over">Carried over from last month</string>
     <string name="analytics_balance_net">Left over this month</string>
-    <string name="analytics_balance_net_hint">This month only, without the amount carried over.</string>
+
     <string name="analytics_paid_from_carry">Paid from last month’s money</string>
     <string name="analytics_carry_counted_above">Taken out for this month</string>
     <string name="analytics_carry_spent">Of which spent</string>
@@ -144,6 +144,7 @@
 
     <!-- Money flow chart nodes -->
     <string name="analytics_sankey_other_income">Other income</string>
+    <string name="analytics_sankey_carry_over">Carried over</string>
     <string name="analytics_sankey_from_account">From the account</string>
     <string name="analytics_sankey_total">Total</string>
     <string name="analytics_sankey_saving">Saving &amp; pots</string>
@@ -179,7 +180,6 @@
 
     <!-- ===== booking ===== -->
     <!-- Book tab -->
-    <string name="booking_tab_title">Add</string>
     <string name="booking_action_expense">Record expense</string>
     <string name="booking_action_expense_sub">One-time expense: budget, fixed costs or special expense</string>
     <string name="booking_action_income">Record income</string>
@@ -193,8 +193,6 @@
     <string name="booking_action_balance_sub_multi">Enter the real balance of an account – the difference is booked as an adjustment</string>
     <!-- %s = current balance, formatted amount -->
     <string name="booking_action_balance_sub">Currently %s – the difference is booked as an adjustment</string>
-    <string name="booking_action_settings">Budget &amp; settings</string>
-    <string name="booking_action_settings_sub">Monthly budget, warning, expense types, categories, backup</string>
 
     <!-- Set balance dialog -->
     <!-- %s = balance the app knows, formatted amount -->
@@ -262,6 +260,9 @@
     <string name="orders_fab">Standing order</string>
     <string name="orders_empty">No standing orders yet. Add your salary, rent and insurance, for example.</string>
     <string name="orders_per_month_title">Standing orders per month</string>
+    <string name="orders_month_title">Standing orders in the month</string>
+    <string name="orders_view_month">By month</string>
+    <string name="orders_view_average">Average</string>
     <string name="orders_expenses">Expenses</string>
     <!-- %s = name of an expense type -->
     <string name="orders_of_which">Of which %s</string>
@@ -360,7 +361,6 @@
     <string name="overview_title">Overview</string>
     <string name="overview_customize">Customize overview</string>
     <string name="overview_settings">Settings</string>
-    <string name="overview_fab_expense">Expense</string>
     <string name="overview_savings_title">Savings pots</string>
     <string name="overview_savings_add">Add savings pot</string>
     <string name="overview_debts_title">Debts</string>
@@ -402,8 +402,6 @@
     <string name="pots_no_account">no account</string>
     <!-- %s = action, e.g. "Correction / interest" -->
     <string name="pots_adjust_without_account">%s (no account)</string>
-    <string name="pots_order_setup_debt">Set up standing order (e.g. monthly instalment)</string>
-    <string name="pots_order_setup_savings">Set up standing order (e.g. save monthly)</string>
     <string name="pots_orders_title">Standing orders</string>
     <!-- %s = date of the next due booking -->
     <string name="pots_next_due">next: %s</string>
@@ -638,4 +636,40 @@
     <string name="settings_csv_income_regular">Regular</string>
     <string name="settings_csv_income_other">Other</string>
     <string name="settings_csv_yes">yes</string>
+
+    <string name="common_more">More</string>
+    <string name="common_details">Show details</string>
+    <string name="analytics_tab_summary">Summary</string>
+    <string name="analytics_tab_charts">Charts</string>
+    <string name="history_search">Search</string>
+    <string name="history_search_hint">Search all months</string>
+    <string name="history_search_empty">Nothing found.</string>
+    <!-- %d = number of settled debts -->
+    <string name="overview_settled">Settled (%d)</string>
+    <string name="settings_whats_new">What\'s new</string>
+
+    <!-- Shown after an update: what is new and what is now somewhere else (ui/Highlights.kt) -->
+    <string name="highlight_new">New</string>
+    <string name="highlight_moved">Now somewhere else</string>
+    <string name="highlight_show">Show</string>
+    <string name="highlight_all_changes">All changes</string>
+    <string name="highlight_again">You can find this overview any time under Settings → App.</string>
+    <string name="highlight_book_title">Booking</string>
+    <string name="highlight_book_text">Opens with the plus at the bottom center. Hold it to enter an expense right away.</string>
+    <string name="highlight_settings_title">Budget &amp; settings</string>
+    <string name="highlight_settings_text">Behind the gear at the top right of the overview.</string>
+    <string name="highlight_form_title">Title, note and carry-over</string>
+    <string name="highlight_form_text">Under “More” when booking, together with the switches for money carried over from or to another month.</string>
+    <string name="highlight_charts_title">Charts and details of the analytics</string>
+    <string name="highlight_charts_text">Money flow, categories and the last 6 months have their own tab. Tap an item to unfold it.</string>
+    <string name="highlight_pot_title">Adjust a pot, standing order, archive</string>
+    <string name="highlight_pot_text">In the three-dot menu at the top right of a pot.</string>
+    <string name="highlight_search_title">Search in the history</string>
+    <string name="highlight_search_text">Finds titles, notes, categories, pots and amounts in all months.</string>
+    <string name="highlight_orders_title">Orders by month</string>
+    <string name="highlight_orders_text">Shows the actual debits of the month. “Average” converts everything to a month as before.</string>
+    <string name="highlight_carry_title">Money for the next month</string>
+    <string name="highlight_carry_text">Take money out of a pot and have it count only in the next month.</string>
+    <string name="highlight_budget_title">Budget per month</string>
+    <string name="highlight_budget_text">A change applies from the chosen month on, earlier months keep their budget.</string>
 </resources>

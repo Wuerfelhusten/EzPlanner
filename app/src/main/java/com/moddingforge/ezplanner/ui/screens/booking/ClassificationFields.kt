@@ -114,6 +114,8 @@ fun ClassificationFields(
     showError: Boolean,
     onCreatePot: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown right below the kind selector, e.g. the amount. */
+    belowKind: @Composable () -> Unit = {},
 ) {
     // Pots: preselect one (savings first), also right after a new pot was created from here.
     LaunchedEffect(value.group, pots) {
@@ -148,6 +150,8 @@ fun ClassificationFields(
                 }
             }
         }
+
+        belowKind()
 
         when (value.group) {
             KindGroup.EXPENSE -> {

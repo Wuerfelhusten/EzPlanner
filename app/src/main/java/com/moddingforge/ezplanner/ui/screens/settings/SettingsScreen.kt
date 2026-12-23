@@ -99,7 +99,10 @@ import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.ChangelogDialog
 import com.moddingforge.ezplanner.ui.components.ColorDot
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
+import com.moddingforge.ezplanner.ui.Highlights
+import com.moddingforge.ezplanner.ui.components.HighlightsSheet
 import com.moddingforge.ezplanner.ui.components.HSpace
+import com.moddingforge.ezplanner.ui.open
 import com.moddingforge.ezplanner.ui.components.MoneyField
 import com.moddingforge.ezplanner.ui.components.MonthSwitcher
 import com.moddingforge.ezplanner.ui.components.SectionCard
@@ -392,6 +395,7 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                     val updater = LocalUpdater.current
                     val updateState by updater.state.collectAsStateWithLifecycle()
                     var showChangelog by remember { mutableStateOf(false) }
+                    var showHighlights by remember { mutableStateOf(false) }
                     SectionCard(title = stringResource(R.string.settings_app_version)) {
                         Text("EzPlanner ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyLarge)
                         if (updater.enabled) Hint(updateStatusText(updateState))
@@ -406,8 +410,23 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                                     }
                                 }) { Text(stringResource(if (updateState is UpdateState.Available) R.string.settings_update_now else R.string.settings_update_check)) }
                             }
-                            OutlinedButton(onClick = { showChangelog = true }) { Text(stringResource(R.string.settings_changes)) }
+                            OutlinedButton(onClick = { showHighlights = true }) { Text(stringResource(R.string.settings_whats_new)) }
                         }
+                    }
+                    if (showHighlights) {
+                        HighlightsSheet(
+                            stringResource(R.string.settings_whats_new),
+                            Highlights.of(Highlights.all.map { it.version }),
+                            onShow = {
+                                showHighlights = false
+                                nav.open(it)
+                            },
+                            onChangelog = {
+                                showHighlights = false
+                                showChangelog = true
+                            },
+                            onDismiss = { showHighlights = false },
+                        )
                     }
                     if (showChangelog) {
                         val entries = remember { Changelog.load(context) }

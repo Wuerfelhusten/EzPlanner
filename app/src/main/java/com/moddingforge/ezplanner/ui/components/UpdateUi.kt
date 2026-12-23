@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moddingforge.ezplanner.BuildConfig
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.update.Changelog
+import com.moddingforge.ezplanner.ui.Highlights
 import com.moddingforge.ezplanner.update.ChangelogEntry
 import com.moddingforge.ezplanner.update.UpdateState
 import com.moddingforge.ezplanner.update.Updater
@@ -161,9 +162,25 @@ fun ChangelogDialog(title: String, entries: List<ChangelogEntry>, onDismiss: () 
 
 /** Shown once after every update with what changed since the version the user last saw. */
 @Composable
-fun WhatsNewPopup(updater: Updater) {
+fun WhatsNewPopup(updater: Updater, onShow: (String) -> Unit) {
     val entries by updater.whatsNew.collectAsStateWithLifecycle()
     val list = entries ?: return
     val version = list.firstOrNull()?.version ?: BuildConfig.VERSION_NAME
-    ChangelogDialog(stringResource(R.string.analytics_update_new_in, version), list, onDismiss = updater::markWhatsNewSeen)
+    val title = stringResource(R.string.analytics_update_new_in, version)
+    val highlights = Highlights.of(list.map { it.version })
+    var showChangelog by rememberSaveable { mutableStateOf(false) }
+    if (highlights.isEmpty() || showChangelog) {
+        ChangelogDialog(title, list, onDismiss = updater::markWhatsNewSeen)
+    } else {
+        HighlightsSheet(
+            title,
+            highlights,
+            onShow = {
+                updater.markWhatsNewSeen()
+                onShow(it)
+            },
+            onChangelog = { showChangelog = true },
+            onDismiss = updater::markWhatsNewSeen,
+        )
+    }
 }

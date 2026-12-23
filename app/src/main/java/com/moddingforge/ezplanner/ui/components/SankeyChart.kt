@@ -71,6 +71,7 @@ fun SankeyChart(
         SankeyRole.INCOME to stringResource(R.string.analytics_income),
         SankeyRole.OTHER_INCOME to stringResource(R.string.analytics_sankey_other_income),
         SankeyRole.FROM_POTS to stringResource(R.string.analytics_from_pots),
+        SankeyRole.CARRY_OVER to stringResource(R.string.analytics_sankey_carry_over),
         SankeyRole.DEFICIT to stringResource(R.string.analytics_sankey_from_account),
         SankeyRole.TOTAL to stringResource(R.string.analytics_sankey_total),
         SankeyRole.EXPENSE_TYPE to stringResource(R.string.analytics_no_type),
@@ -94,7 +95,7 @@ fun SankeyChart(
             SankeyRole.INVESTING -> Color(0xFF3FB8AF)
             SankeyRole.DEFICIT -> money.expense
             SankeyRole.TOTAL -> totalColor
-            SankeyRole.REST -> Color(0xFF8FA3B8)
+            SankeyRole.REST, SankeyRole.CARRY_OVER -> Color(0xFF8FA3B8)
             SankeyRole.EXPENSE_TYPE -> Color(TypePalette[typeKeys.indexOf(key).coerceAtLeast(0) % TypePalette.size].toInt())
             SankeyRole.CATEGORY -> muted
         }

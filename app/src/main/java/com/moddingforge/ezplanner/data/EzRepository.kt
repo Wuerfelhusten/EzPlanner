@@ -393,6 +393,8 @@ class EzRepository(
 
     suspend fun setWarnPercent(percent: Int) = settingsStore.setWarnPercent(percent)
 
+    suspend fun setOrdersAveraged(on: Boolean) = settingsStore.setOrdersAveraged(on)
+
     /**
      * New main currency. Nothing is converted: budget and pot corrections keep their numbers.
      * Accounts still empty and in the old main currency move along with it.

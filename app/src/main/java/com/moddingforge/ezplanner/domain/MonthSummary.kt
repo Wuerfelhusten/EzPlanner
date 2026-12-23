@@ -20,7 +20,7 @@ val TransactionEntity.paidFromCarryOver: Boolean
  * What the bookings counted in a month took from the carry-over. Money taken out of a pot for the month
  * is used first: it already counts in the month, so with both switches on it must not count twice.
  */
-private fun fromCarryOver(counted: List<TransactionEntity>, fx: Fx): Long {
+internal fun fromCarryOver(counted: List<TransactionEntity>, fx: Fx): Long {
     val takenOut = counted.filter { it.kind == TxKind.FROM_POT && it.carryOver }.sumOf { fx.toBase(it) }
     return (counted.filter { it.paidFromCarryOver }.sumOf { fx.toBase(it) } - takenOut).coerceAtLeast(0)
 }

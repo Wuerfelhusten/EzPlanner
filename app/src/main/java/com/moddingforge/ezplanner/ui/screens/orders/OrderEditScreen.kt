@@ -56,6 +56,7 @@ import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.actionLabel
 import com.moddingforge.ezplanner.ui.components.BackTopBar
+import com.moddingforge.ezplanner.ui.components.BottomActionButton
 import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.DateField
@@ -98,6 +99,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
     val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val allAccounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     var confirmDelete by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
     val context = LocalContext.current
 
     LaunchedEffect(id) {
@@ -171,6 +173,8 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
         val endOk = !form.hasEnd || !form.endDate.isBefore(form.startDate)
         if (!titleOk || !amountOk || !clsOk || !endOk) {
             form.showErrors = true
+            // The end date is the only field with an error further down.
+            scope.launch { scroll.animateScrollTo(if (titleOk && amountOk && clsOk) scroll.maxValue else 0) }
             return
         }
         scope.launch {
@@ -195,13 +199,14 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 }
             }
         },
+        bottomBar = { BottomActionButton(stringResource(if (existing != null) R.string.common_save else R.string.orders_create_title), onClick = ::save) },
     ) { padding ->
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
+
+                .verticalScroll(scroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -283,12 +288,6 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 }
             }
 
-            Button(
-                onClick = ::save,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-            ) { Text(stringResource(if (existing != null) R.string.common_save else R.string.orders_create_title)) }
         }
     }
 

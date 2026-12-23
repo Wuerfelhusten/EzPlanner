@@ -62,6 +62,11 @@ object Schedule {
         return result
     }
 
+    /** What standing orders really book in [month]: bookings already made plus the ones still to come. */
+    fun ofMonth(month: YearMonth, bookings: List<TransactionEntity>, orders: List<StandingOrderEntity>): List<TransactionEntity> =
+        bookings.filter { it.standingOrderId != null && YearMonth.from(it.date) == month } +
+            planned(orders, month.atDay(1), month.atEndOfMonth())
+
     const val PLANNED_ID = -1L
 
     /**

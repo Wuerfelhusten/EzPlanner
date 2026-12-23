@@ -4,6 +4,8 @@ import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.data.Snapshot
 import com.moddingforge.ezplanner.data.backup.BackupManager
 import com.moddingforge.ezplanner.data.db.DefaultData
+import com.moddingforge.ezplanner.data.db.Interval
+import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import org.junit.Assert.assertEquals
@@ -84,6 +86,37 @@ class BudgetPlanTest {
         // Both switches for the same money: counts once.
         assertEquals(listOf(0L, 0L), left(listOf(saving(take, "2026-12-20", true), saving(invest, "2027-01-05", true))))
         assertEquals(listOf(51500L, 0L), left(listOf(saving(take, "2026-12-20", false), saving(TxKind.TO_POT, "2027-01-05", true))))
+    }
+
+    @Test
+    fun `money flow shows the carry-over as its own source`() {
+        val pay = TransactionEntity(date = LocalDate.parse("2027-01-02"), amountCents = 60000, kind = TxKind.INCOME, title = "")
+        val take = saving(TxKind.FROM_POT, "2026-12-20", false)
+        val invest = saving(TxKind.EXPENSE, "2027-01-05", true)
+        fun flow(list: List<TransactionEntity>, first: YearMonth) =
+            SankeyBuilder.build(list, DefaultData.expenseTypes, emptyList(), false, firstMonth = first)
+        val month = flow(listOf(pay, invest), jan)
+        assertEquals(51500L, month.value("in:carry"))
+        assertEquals(60000L, month.value("rest"))
+        assertEquals(0L, month.value("in:deficit"))
+        // Taken out for January and paid from the carry-over: one source only.
+        val both = flow(listOf(take.copy(carryOver = true), pay, invest), jan)
+        assertEquals(listOf(51500L, 0L, 60000L), listOf("in:pots", "in:carry", "rest").map(both::value))
+        // Within a year, money carried from one month to the next is the year's own money.
+        val year = flow(listOf(take.copy(date = LocalDate.parse("2027-01-20")), pay, invest.copy(date = LocalDate.parse("2027-02-05"))), jan)
+        assertEquals(listOf(51500L, 0L, 60000L), listOf("in:pots", "in:carry", "rest").map(year::value))
+    }
+
+    @Test
+    fun `orders of a month are the real bookings`() {
+        val yearly = StandingOrderEntity(
+            id = 3, title = "Versicherung", amountCents = 1480, kind = TxKind.EXPENSE, interval = Interval.YEARLY,
+            startDate = LocalDate.parse("2026-01-01"), nextIndex = 1, expenseTypeId = DefaultData.TYPE_FIXED,
+        )
+        val booked = yearly.toTransaction(LocalDate.parse("2026-01-01")).copy(id = 9, amountCents = 1400)
+        val manual = TransactionEntity(date = LocalDate.parse("2027-01-03"), amountCents = 999, kind = TxKind.EXPENSE, title = "")
+        fun sum(m: YearMonth) = Schedule.ofMonth(m, listOf(booked, manual), listOf(yearly)).sumOf { it.amountCents }
+        assertEquals(listOf(1400L, 0L, 1480L, 0L), listOf(YearMonth.of(2026, 1), dec, jan, YearMonth.of(2027, 2)).map(::sum))
     }
 
     @Test

@@ -3,6 +3,18 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.10.0
+
+- Buchen: Das Plus unten in der Mitte ersetzt den Reiter „Buchen“ und die Knöpfe über den Listen. Gedrückt halten erfasst direkt eine Ausgabe
+- Buchungsformular: Der Betrag steht oben und ist sofort zum Tippen bereit, „Buchen“ bleibt immer sichtbar. Titel, Notiz und die Übertrag-Schalter sind unter „Mehr“
+- Auswertung: Zuerst kommt das Ergebnis auf einen Blick, Einkommen, Ausgaben, Gespart und Kontostand klappen beim Antippen auf. Die Diagramme haben einen eigenen Reiter, „Geplante Daueraufträge einrechnen“ steht jetzt unten
+- Verlauf: Suche über alle Monate nach Titel, Notiz, Kategorie, Topf oder Betrag
+- Aufträge: Die Summen zeigen jetzt den gewählten Monat mit den echten Abbuchungen – eine jährliche Zahlung steht einmal in voller Höhe in ihrem Monat. Mit „Durchschnitt“ wird wie bisher alles auf den Monat umgerechnet; die App merkt sich die Auswahl
+- Aufträge: Pro Gruppe gibt es nur noch eine Summe
+- Töpfe: Einzahlen und Entnehmen stehen im Vordergrund, alles andere ist oben rechts im Menü. Beglichene Schulden sind in der Übersicht eingeklappt
+- Geldfluss-Diagramm: Aus dem Übertrag bezahltes Geld hat eine eigene Quelle „Übertrag“ und geht nicht mehr vom Einkommen ab. „Übrig“ stimmt jetzt mit der Auswertung überein
+- Nach einem Update zeigt die App, was neu ist und was jetzt woanders zu finden ist. Später erreichbar unter Einstellungen → App
+
 ## 2.9.1
 
 - Geld für den nächsten Monat: Beim Entnehmen aus einem Topf gibt es den Schalter „Für Januar verwenden“ (der jeweils nächste Monat). Das Geld ist sofort auf dem Konto, zählt in der Auswertung aber erst dann

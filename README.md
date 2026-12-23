@@ -28,7 +28,7 @@ Voraussetzungen: JDK 17+ und Android SDK.
 ## Release
 
 1. Version in `gradle.properties` erhöhen (`ezplanner.versionName=MAJOR.MINOR.PATCH`).
-2. Abschnitt `## <version>` in `CHANGELOG.md` ergänzen.
+2. Abschnitt `## <version>` in `CHANGELOG.md` ergänzen. Neue Funktionen, die man leicht übersieht, und alles, was umgezogen ist, zusätzlich in `ui/Highlights.kt` eintragen (mit Texten in allen Sprachen) – das zeigt die App nach dem Update zuerst.
 3. Committen, Tag `v<version>` pushen – der Workflow `.github/workflows/release.yml` testet, baut die signierte APK, prüft Signatur, Version und Paketname und veröffentlicht das GitHub-Release.
 
 ## Übersetzungen (Weblate)

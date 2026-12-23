@@ -2,6 +2,7 @@ package com.moddingforge.ezplanner.ui.screens.pots
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,13 +88,35 @@ fun PotDetailScreen(nav: NavController, id: Long) {
         topBar = {
             BackTopBar(potName, { nav.popBackStack() }) {
                 if (!managed) IconButton(onClick = { nav.navigate(Routes.editPot(p.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.common_edit)) }
-                IconButton(onClick = {
-                    // Archiving hides the pot from the overview, so ask first; restoring needs no question.
-                    if (p.archived) scope.launch { repo.savePot(p.copy(archived = false)) } else confirmArchive = true
-                }) {
-                    if (p.archived) Icon(Icons.Default.Unarchive, stringResource(R.string.pots_restore)) else Icon(Icons.Default.Archive, stringResource(R.string.pots_archive))
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.common_more)) }
+                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        @Composable
+                        fun entry(icon: ImageVector, text: String, action: () -> Unit) = DropdownMenuItem(
+                            text = { Text(text) },
+                            leadingIcon = { Icon(icon, null) },
+                            onClick = {
+                                menu = false
+                                action()
+                            },
+                        )
+                        if (!managed) {
+                            entry(Icons.Default.Tune, stringResource(R.string.pots_adjust_without_account, p.actionLabel(TxKind.POT_ADJUSTMENT))) {
+                                nav.navigate(Routes.newTransaction(TxKind.POT_ADJUSTMENT, p.id))
+                            }
+                            entry(Icons.Default.Repeat, stringResource(R.string.orders_create_title)) { nav.navigate(Routes.newOrder(p.id)) }
+                        }
+                        entry(
+                            if (p.archived) Icons.Default.Unarchive else Icons.Default.Archive,
+                            stringResource(if (p.archived) R.string.pots_restore else R.string.pots_archive),
+                        ) {
+                            // Archiving hides the pot from the overview, so ask first; restoring needs no question.
+                            if (p.archived) scope.launch { repo.savePot(p.copy(archived = false)) } else confirmArchive = true
+                        }
+                        entry(Icons.Default.Delete, stringResource(R.string.common_delete)) { confirmDelete = true }
+                    }
                 }
-                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.common_delete)) }
             }
         },
     ) { padding ->
@@ -128,14 +157,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                             ) { Text(p.actionLabel(kind), maxLines = 1) }
                         }
                     }
-                    FilledTonalButton(
-                        onClick = { nav.navigate(Routes.newTransaction(TxKind.POT_ADJUSTMENT, p.id)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.pots_adjust_without_account, p.actionLabel(TxKind.POT_ADJUSTMENT))) }
-                    FilledTonalButton(
-                        onClick = { nav.navigate(Routes.newOrder(p.id)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (p.kind == PotKind.DEBT) stringResource(R.string.pots_order_setup_debt) else stringResource(R.string.pots_order_setup_savings)) }
+
                 }
             }
             if (potOrders.isNotEmpty()) {

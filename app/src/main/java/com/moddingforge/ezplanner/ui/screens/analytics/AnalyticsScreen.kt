@@ -18,8 +18,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import com.moddingforge.ezplanner.ui.components.BarGroup
 import com.moddingforge.ezplanner.ui.components.BudgetBar
 import com.moddingforge.ezplanner.ui.components.DonutChart
 import com.moddingforge.ezplanner.ui.components.EmptyHint
+import com.moddingforge.ezplanner.ui.components.ExpandableAmountRow
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.IncomeExpenseBars
 import com.moddingforge.ezplanner.ui.components.MonthSwitcher
@@ -87,6 +90,7 @@ fun AnalyticsScreen() {
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     // Count standing orders that are not due yet (e.g. salary at the end of the month).
     var withPlanned by rememberSaveable { mutableStateOf(true) }
+    var charts by rememberSaveable { mutableStateOf(false) }
     var sankeyYear by rememberSaveable { mutableStateOf(false) }
     var sankeyByCategory by rememberSaveable { mutableStateOf(false) }
 
@@ -115,26 +119,170 @@ fun AnalyticsScreen() {
     }
     val sankey = remember(all, types, categories, month, sankeyYear, sankeyByCategory) {
         val list = if (sankeyYear) all.filter { it.countedMonth.year == month.year } else all.filter { it.countedMonth == month }
-        SankeyBuilder.build(list, types, categories, sankeyByCategory)
+        SankeyBuilder.build(list, types, categories, sankeyByCategory, firstMonth = if (sankeyYear) YearMonth.of(month.year, 1) else month)
     }
     val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent)
     val money = Ez.money
+    val summaryScroll = rememberScrollState()
+    val chartsScroll = rememberScrollState()
     val sankeyBackground = MaterialTheme.colorScheme.surfaceContainerHigh
     val layer = rememberGraphicsLayer()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.analytics_title)) }) },
+        topBar = {
+            Column {
+                TopAppBar(title = { Text(stringResource(R.string.analytics_title)) })
+                PrimaryTabRow(selectedTabIndex = if (charts) 1 else 0, containerColor = MaterialTheme.colorScheme.background) {
+                    Tab(selected = !charts, onClick = { charts = false }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.analytics_tab_summary)) })
+                    Tab(selected = charts, onClick = { charts = true }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.analytics_tab_charts)) })
+                }
+            }
+        },
         bottomBar = { MonthSwitcher(month, { month = it }, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) },
     ) { padding ->
         Column(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .verticalScroll(if (charts) chartsScroll else summaryScroll)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (!charts) {
+                SectionCard(title = stringResource(R.string.analytics_result)) {
+                    ExpandableAmountRow(stringResource(R.string.analytics_income), summary.incomeTotal, money.income) {
+                        AmountRow(stringResource(R.string.analytics_income_regular), summary.incomeRegular, indent = true)
+                        AmountRow(stringResource(R.string.analytics_income_other), summary.incomeOther, indent = true)
+                    }
+                    ExpandableAmountRow(stringResource(R.string.analytics_expenses), -summary.expensesTotal, money.expense, signed = true) {
+                        summary.expensesByType.forEach { t ->
+                            AmountRow(stringResource(R.string.analytics_of_which, t.type?.name?.let { localized(it) } ?: stringResource(R.string.analytics_no_type_lower)), t.cents, indent = true)
+                        }
+                    }
+                    ExpandableAmountRow(stringResource(R.string.analytics_saved), -summary.savedNet, money.transfer, signed = true) {
+                        summary.investedByType.forEach { t -> AmountRow(localized(t.type?.name.orEmpty()), t.cents, indent = true) }
+                        AmountRow(stringResource(R.string.analytics_to_pots), summary.toPots, indent = true)
+                        AmountRow(stringResource(R.string.analytics_from_pots), summary.fromPots, indent = true)
+                        Text(
+                            stringResource(R.string.analytics_saving_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 14.dp, top = 4.dp),
+                        )
+                    }
+                    if (summary.fromCarryOver != 0L) {
+                        AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, Modifier.padding(start = 26.dp), signed = true)
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    AmountRow(
+                        stringResource(R.string.analytics_left_over),
+                        summary.net,
+                        emphasized = true,
+                        signed = true,
+                        color = if (summary.net >= 0) money.income else money.expense,
+                    )
+                }
+
+                if (budget.budget > 0) {
+                    SectionCard(title = stringResource(R.string.analytics_monthly_budget)) {
+                        val color = when {
+                            budget.isOver -> money.expense
+                            budget.isWarning -> money.warning
+                            else -> money.income
+                        }
+                        AmountRow(stringResource(R.string.analytics_budget), budget.budget)
+                        AmountRow(stringResource(R.string.analytics_budget_used), budget.used, indent = true)
+                        AmountRow(if (budget.isOver) stringResource(R.string.analytics_budget_over) else stringResource(R.string.analytics_budget_available), budget.available, color = color, emphasized = true)
+                        BudgetBar(budget.ratio, color)
+                    }
+                }
+
+                SectionCard(title = stringResource(R.string.analytics_balance)) {
+                    // What was already there is shown apart from the month's own result; the way to the end is a detail.
+                    AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver, Modifier.padding(start = 26.dp))
+                    ExpandableAmountRow(
+                        stringResource(R.string.analytics_balance_end, month.monthName()),
+                        balance.end,
+                        if (balance.end >= 0) MaterialTheme.colorScheme.onSurface else money.expense,
+                    ) {
+                        if (balance.takenOutBefore != 0L) AmountRow(stringResource(R.string.analytics_carry_counted_above), -balance.takenOutBefore, indent = true, signed = true)
+                        if (balance.paidFromCarryOver != 0L) AmountRow(stringResource(R.string.analytics_carry_spent), -balance.paidFromCarryOver, indent = true, signed = true)
+                        AmountRow(stringResource(R.string.analytics_balance_net), balance.net, indent = true, signed = true)
+                        if (balance.takenOutForNext != 0L) {
+                            AmountRow(stringResource(R.string.analytics_taken_out_for, month.plusMonths(1).monthName()), balance.takenOutForNext, indent = true, signed = true)
+                        }
+                        if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, indent = true, signed = true)
+                        if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, indent = true, signed = true)
+                    }
+                }
+            } else {
+                val periodLabel = if (sankeyYear) "${month.year}" else month.label()
+                SectionCard(
+                    title = stringResource(R.string.analytics_money_flow_title, periodLabel),
+                    trailing = {
+                        if (!sankey.isEmpty) {
+                            IconButton(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        shareImage(context, layer.toImageBitmap(), "EzPlanner-Geldfluss-$periodLabel.png".replace(' ', '-'), context.getString(R.string.analytics_share_money_flow))
+                                    }
+                                }
+                            }) { Icon(Icons.Default.Share, stringResource(R.string.analytics_share_as_image)) }
+                        }
+                    },
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !sankeyYear, onClick = { sankeyYear = false }, label = { Text(stringResource(R.string.analytics_period_month)) })
+                        FilterChip(selected = sankeyYear, onClick = { sankeyYear = true }, label = { Text(stringResource(R.string.analytics_period_year)) })
+                        HSpace(4)
+                        FilterChip(selected = sankeyByCategory, onClick = { sankeyByCategory = !sankeyByCategory }, label = { Text(stringResource(R.string.analytics_categories)) })
+                    }
+                    if (sankey.isEmpty) {
+                        EmptyHint(stringResource(R.string.analytics_no_bookings_period))
+                    } else {
+                        SankeyChart(
+                            sankey,
+                            Modifier.padding(top = 12.dp),
+                            captureModifier = Modifier.drawWithContent {
+                                layer.record {
+                                    drawRect(sankeyBackground)
+                                    this@drawWithContent.drawContent()
+                                }
+                                drawLayer(layer)
+                            },
+                        )
+                    }
+                }
+
+                SectionCard(title = stringResource(R.string.analytics_expenses_by_category)) {
+                    if (summary.expensesByCategory.isEmpty()) {
+                        EmptyHint(stringResource(R.string.analytics_no_expenses_month))
+                    } else {
+                        DonutChart(
+                            summary.expensesByCategory.map { c ->
+                                Slice(
+                                    label = c.category?.name?.let { localized(it) } ?: stringResource(R.string.analytics_no_category),
+                                    cents = c.cents,
+                                    color = c.category?.let { Color(it.color.toInt()) } ?: Color(0xFF5F6670),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                SectionCard(title = stringResource(R.string.analytics_last_6_months)) {
+                    IncomeExpenseBars(history, money.income, money.expense)
+                    Text(
+                        stringResource(R.string.analytics_last_6_months_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+
+            // Applies to both tabs.
             SectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -155,157 +303,6 @@ fun AnalyticsScreen() {
                     }
                     Switch(checked = withPlanned, onCheckedChange = { withPlanned = it })
                 }
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_income)) {
-                AmountRow(stringResource(R.string.analytics_income_month), summary.incomeTotal, emphasized = true, color = money.income)
-                AmountRow(stringResource(R.string.analytics_income_regular), summary.incomeRegular, indent = true)
-                AmountRow(stringResource(R.string.analytics_income_other), summary.incomeOther, indent = true)
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_expenses)) {
-                AmountRow(stringResource(R.string.analytics_expenses_month), summary.expensesTotal, emphasized = true, color = money.expense)
-                summary.expensesByType.forEach { t ->
-                    AmountRow(stringResource(R.string.analytics_of_which, t.type?.name?.let { localized(it) } ?: stringResource(R.string.analytics_no_type_lower)), t.cents, indent = true)
-                }
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_saving_investing)) {
-                AmountRow(stringResource(R.string.analytics_saved_net), summary.savedNet, emphasized = true, signed = true, color = money.transfer)
-                summary.investedByType.forEach { t -> AmountRow(localized(t.type?.name.orEmpty()), t.cents, indent = true) }
-                AmountRow(stringResource(R.string.analytics_to_pots), summary.toPots, indent = true)
-                AmountRow(stringResource(R.string.analytics_from_pots), summary.fromPots, indent = true)
-                Text(
-                    stringResource(R.string.analytics_saving_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_result)) {
-                AmountRow(stringResource(R.string.analytics_income), summary.incomeTotal, indent = true)
-                AmountRow(stringResource(R.string.analytics_expenses), -summary.expensesTotal, indent = true, signed = true)
-                AmountRow(stringResource(R.string.analytics_saved), -summary.savedNet, indent = true, signed = true)
-                if (summary.fromCarryOver != 0L) AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, indent = true, signed = true)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                AmountRow(
-                    stringResource(R.string.analytics_left_over),
-                    summary.net,
-                    emphasized = true,
-                    signed = true,
-                    color = if (summary.net >= 0) money.income else money.expense,
-                )
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_balance)) {
-                // The month's own result first; what was already there is shown apart from it.
-                AmountRow(
-                    stringResource(R.string.analytics_balance_net),
-                    balance.net,
-                    emphasized = true,
-                    signed = true,
-                    color = if (balance.net >= 0) money.income else money.expense,
-                )
-                Text(
-                    stringResource(R.string.analytics_balance_net_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver)
-                if (balance.takenOutBefore != 0L) AmountRow(stringResource(R.string.analytics_carry_counted_above), -balance.takenOutBefore, indent = true, signed = true)
-                if (balance.paidFromCarryOver != 0L) AmountRow(stringResource(R.string.analytics_carry_spent), -balance.paidFromCarryOver, indent = true, signed = true)
-                if (balance.takenOutForNext != 0L) {
-                    AmountRow(stringResource(R.string.analytics_taken_out_for, month.plusMonths(1).monthName()), balance.takenOutForNext, signed = true)
-                }
-                if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, signed = true)
-                if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, signed = true)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                AmountRow(
-                    stringResource(R.string.analytics_balance_end, month.monthName()),
-                    balance.end,
-                    emphasized = true,
-                    color = if (balance.end >= 0) MaterialTheme.colorScheme.onSurface else money.expense,
-                )
-            }
-
-            if (budget.budget > 0) {
-                SectionCard(title = stringResource(R.string.analytics_monthly_budget)) {
-                    val color = when {
-                        budget.isOver -> money.expense
-                        budget.isWarning -> money.warning
-                        else -> money.income
-                    }
-                    AmountRow(stringResource(R.string.analytics_budget), budget.budget)
-                    AmountRow(stringResource(R.string.analytics_budget_used), budget.used, indent = true)
-                    AmountRow(if (budget.isOver) stringResource(R.string.analytics_budget_over) else stringResource(R.string.analytics_budget_available), budget.available, color = color, emphasized = true)
-                    BudgetBar(budget.ratio, color)
-                }
-            }
-
-            val periodLabel = if (sankeyYear) "${month.year}" else month.label()
-            SectionCard(
-                title = stringResource(R.string.analytics_money_flow_title, periodLabel),
-                trailing = {
-                    if (!sankey.isEmpty) {
-                        IconButton(onClick = {
-                            scope.launch {
-                                runCatching {
-                                    shareImage(context, layer.toImageBitmap(), "EzPlanner-Geldfluss-$periodLabel.png".replace(' ', '-'), context.getString(R.string.analytics_share_money_flow))
-                                }
-                            }
-                        }) { Icon(Icons.Default.Share, stringResource(R.string.analytics_share_as_image)) }
-                    }
-                },
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !sankeyYear, onClick = { sankeyYear = false }, label = { Text(stringResource(R.string.analytics_period_month)) })
-                    FilterChip(selected = sankeyYear, onClick = { sankeyYear = true }, label = { Text(stringResource(R.string.analytics_period_year)) })
-                    HSpace(4)
-                    FilterChip(selected = sankeyByCategory, onClick = { sankeyByCategory = !sankeyByCategory }, label = { Text(stringResource(R.string.analytics_categories)) })
-                }
-                if (sankey.isEmpty) {
-                    EmptyHint(stringResource(R.string.analytics_no_bookings_period))
-                } else {
-                    SankeyChart(
-                        sankey,
-                        Modifier.padding(top = 12.dp),
-                        captureModifier = Modifier.drawWithContent {
-                            layer.record {
-                                drawRect(sankeyBackground)
-                                this@drawWithContent.drawContent()
-                            }
-                            drawLayer(layer)
-                        },
-                    )
-                }
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_expenses_by_category)) {
-                if (summary.expensesByCategory.isEmpty()) {
-                    EmptyHint(stringResource(R.string.analytics_no_expenses_month))
-                } else {
-                    DonutChart(
-                        summary.expensesByCategory.map { c ->
-                            Slice(
-                                label = c.category?.name?.let { localized(it) } ?: stringResource(R.string.analytics_no_category),
-                                cents = c.cents,
-                                color = c.category?.let { Color(it.color.toInt()) } ?: Color(0xFF5F6670),
-                            )
-                        },
-                    )
-                }
-            }
-
-            SectionCard(title = stringResource(R.string.analytics_last_6_months)) {
-                IncomeExpenseBars(history, money.income, money.expense)
-                Text(
-                    stringResource(R.string.analytics_last_6_months_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
             Spacer(Modifier.height(8.dp))
         }
