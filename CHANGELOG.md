@@ -3,6 +3,11 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.9.0
+
+- Das Monatsbudget wird jetzt pro Monat gespeichert: Eine Änderung gilt ab dem gewählten Monat, frühere Monate behalten in der Auswertung und beim Budget-Überzug ihr Budget. Unter Einstellungen → Monatsbudget lässt sich der Monat wählen, auch um vergangene Monate einzeln zu korrigieren
+- Auswertung, Karte „Kontostand“: „Übrig in diesem Monat“ steht für sich, „Übernommen vom Vormonat“ ist klar davon getrennt
+
 ## 2.8.0
 
 - Auswertung: neue Karte „Kontostand“ – „Übernommen vom Vormonat“ plus das, was im Monat übrig bleibt, ergibt den Stand am Monatsende. So passt die Auswertung zum Kontostand in der Übersicht; manuelle Kontostand-Anpassungen und Kursdifferenzen stehen als eigene Zeile dabei

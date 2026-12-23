@@ -69,7 +69,7 @@ class AccountsAndBudgetDebtTest {
             // December: still running, 100 € used so far.
             tx(TxKind.EXPENSE, 10000, "2026-12-01", type = DefaultData.TYPE_BUDGET),
         )
-        val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, budget, YearMonth.of(2026, 10), d("2026-12-01"))
+        val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, BudgetPlan(budget), YearMonth.of(2026, 10), d("2026-12-01"))
         assertEquals(
             listOf("budget-debt:2026-10" to 7000L, "budget-repay:2026-11" to -5000L),
             entries.map { it.key to it.amountCents },
@@ -89,10 +89,10 @@ class AccountsAndBudgetDebtTest {
             tx(TxKind.EXPENSE, 60000, "2026-12-01", type = DefaultData.TYPE_BUDGET),
             tx(TxKind.EXPENSE, 90000, "2026-12-20", type = DefaultData.TYPE_BUDGET), // planned
         )
-        val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, 50000, YearMonth.of(2026, 12), d("2026-12-02"))
+        val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, BudgetPlan(50000), YearMonth.of(2026, 12), d("2026-12-02"))
         assertEquals(listOf(10000L), entries.map { it.amountCents })
         assertEquals(d("2026-12-02"), entries.single().date)
         // No budget = nothing.
-        assertTrue(BudgetDebt.entries(all, DefaultData.expenseTypes, 0, YearMonth.of(2026, 12), d("2026-12-02")).isEmpty())
+        assertTrue(BudgetDebt.entries(all, DefaultData.expenseTypes, BudgetPlan(0), YearMonth.of(2026, 12), d("2026-12-02")).isEmpty())
     }
 }

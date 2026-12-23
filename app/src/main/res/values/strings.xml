@@ -110,9 +110,10 @@
     <string name="analytics_balance">Account balance</string>
     <string name="analytics_balance_carried_over">Carried over from last month</string>
     <string name="analytics_balance_net">Left over this month</string>
+    <string name="analytics_balance_net_hint">This month only, without the amount carried over.</string>
     <string name="analytics_balance_exchange">Exchange rate differences</string>
     <!-- %s = month name, e.g. "December" -->
-    <string name="analytics_balance_end">End of %s</string>
+    <string name="analytics_balance_end">Balance at the end of %s</string>
     <string name="analytics_monthly_budget">Monthly budget</string>
     <string name="analytics_budget">Budget</string>
     <string name="analytics_budget_used">Used</string>
@@ -491,6 +492,10 @@
     <string name="settings_budget_per_month">Budget per month</string>
     <!-- %d = percentage, e.g. 80 -->
     <string name="settings_budget_warn">Warn when %d %% is used</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_from_month">Applies from %s until you change it again. Earlier months keep their budget.</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_only_month">Past month: the change only applies to %s.</string>
     <string name="settings_budget_save">Save budget</string>
     <string name="settings_budget_saved">Budget saved</string>
     <string name="settings_budget_over">Overdrawn budget</string>

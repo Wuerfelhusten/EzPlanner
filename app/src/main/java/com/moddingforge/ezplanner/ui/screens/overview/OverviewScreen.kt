@@ -92,7 +92,7 @@ fun OverviewScreen(nav: NavController) {
         MonthSummaryCalculator.calculate(month, transactions, types, emptyList())
     }
     val carried = if (settings.budgetDebt) BudgetDebt.carriedInto(transactions, month) else 0L
-    val budget = BudgetState(settings.monthlyBudgetCents, summary.budgetUsed, settings.warnPercent, carried)
+    val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent, carried)
     var balanceDialogFor by remember { mutableStateOf<Long?>(null) }
     var showArchived by rememberSaveable { mutableStateOf(false) }
 

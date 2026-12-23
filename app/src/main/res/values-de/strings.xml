@@ -101,8 +101,9 @@
     <string name="analytics_balance">Kontostand</string>
     <string name="analytics_balance_carried_over">Übernommen vom Vormonat</string>
     <string name="analytics_balance_net">Übrig in diesem Monat</string>
+    <string name="analytics_balance_net_hint">Nur dieser Monat, ohne den Übertrag vom Vormonat.</string>
     <string name="analytics_balance_exchange">Kursdifferenzen</string>
-    <string name="analytics_balance_end">Ende %s</string>
+    <string name="analytics_balance_end">Kontostand Ende %s</string>
     <string name="analytics_monthly_budget">Monatsbudget</string>
     <string name="analytics_budget">Budget</string>
     <string name="analytics_budget_used">Verbraucht</string>
@@ -445,6 +446,10 @@
     <string name="settings_budget_per_month">Budget pro Monat</string>
     <!-- %d = Prozentwert, z. B. 80 -->
     <string name="settings_budget_warn">Warnung ab %d %% verbraucht</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_from_month">Gilt ab %s, bis du es wieder änderst. Frühere Monate behalten ihr Budget.</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_only_month">Vergangener Monat: Die Änderung gilt nur für %s.</string>
     <string name="settings_budget_save">Budget speichern</string>
     <string name="settings_budget_saved">Budget gespeichert</string>
     <string name="settings_budget_over">Überzogenes Budget</string>

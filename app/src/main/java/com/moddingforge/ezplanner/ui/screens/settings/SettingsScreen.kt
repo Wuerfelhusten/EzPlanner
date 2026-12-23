@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,7 @@ import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
+import com.moddingforge.ezplanner.domain.Formats
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.LocalUpdater
@@ -99,9 +101,11 @@ import com.moddingforge.ezplanner.ui.components.ColorDot
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.MoneyField
+import com.moddingforge.ezplanner.ui.components.MonthSwitcher
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.components.updateStatusText
 import com.moddingforge.ezplanner.ui.i18n.localized
+import com.moddingforge.ezplanner.ui.i18n.monthLabel
 import com.moddingforge.ezplanner.ui.theme.AccentColors
 import com.moddingforge.ezplanner.ui.theme.BackgroundPreset
 import com.moddingforge.ezplanner.ui.theme.DarkBackgrounds
@@ -115,6 +119,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.YearMonth
 
 private val Palette = listOf(
     0xFF7FA7FF, 0xFF4CD08A, 0xFFFFB454, 0xFFB18CFF, 0xFF4DD0E1, 0xFFFF7A9A,
@@ -145,11 +150,12 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
     val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     val accountBalances by repo.accountBalances.collectAsStateWithLifecycle(emptyMap())
 
+    var budgetMonth by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var budgetInput by remember { mutableStateOf<String?>(null) }
     var warn by remember { mutableFloatStateOf(80f) }
     LaunchedEffect(settings) {
         val s = settings ?: return@LaunchedEffect
-        if (budgetInput == null) budgetInput = Money.toInput(s.monthlyBudgetCents)
+        if (budgetInput == null) budgetInput = Money.toInput(s.budget.forMonth(budgetMonth))
         warn = s.warnPercent.toFloat()
     }
 
@@ -216,8 +222,32 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                 SettingsSection.BUDGET -> {
                     SectionCard(title = stringResource(R.string.settings_section_budget)) {
                         Hint(stringResource(R.string.settings_budget_hint))
+                        MonthSwitcher(
+                            budgetMonth,
+                            {
+                                budgetMonth = it
+                                budgetInput = Money.toInput(settings?.budget?.forMonth(it) ?: 0)
+                            },
+                            Modifier.padding(top = 8.dp),
+                        )
                         val input = budgetInput.orEmpty()
                         MoneyField(input, { budgetInput = it }, stringResource(R.string.settings_budget_per_month), modifier = Modifier.padding(top = 8.dp))
+                        Hint(
+                            stringResource(
+                                if (budgetMonth.isBefore(YearMonth.now())) R.string.settings_budget_only_month else R.string.settings_budget_from_month,
+                                monthLabel(budgetMonth, Formats.dateLocale, capitalize = false),
+                            ),
+                        )
+                        val parsed = if (input.isBlank()) 0L else Money.parse(input)
+                        Button(
+                            enabled = parsed != null && parsed >= 0 && parsed != settings?.budget?.forMonth(budgetMonth),
+                            onClick = {
+                                scope.launch {
+                                    repo.setBudget(budgetMonth, parsed ?: 0)
+                                    message(context.getString(R.string.settings_budget_saved))
+                                }
+                            },
+                        ) { Text(stringResource(R.string.settings_budget_save)) }
                         Text(stringResource(R.string.settings_budget_warn, warn.toInt()), modifier = Modifier.padding(top = 8.dp))
                         Slider(
                             value = warn,
@@ -226,16 +256,6 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                             steps = 9,
                             onValueChangeFinished = { scope.launch { repo.setWarnPercent(warn.toInt()) } },
                         )
-                        val parsed = if (input.isBlank()) 0L else Money.parse(input)
-                        Button(
-                            enabled = parsed != null && parsed >= 0 && parsed != settings?.monthlyBudgetCents,
-                            onClick = {
-                                scope.launch {
-                                    repo.setBudget(parsed ?: 0)
-                                    message(context.getString(R.string.settings_budget_saved))
-                                }
-                            },
-                        ) { Text(stringResource(R.string.settings_budget_save)) }
                     }
                     SectionCard(title = stringResource(R.string.settings_budget_over)) {
                         SwitchRow(
@@ -489,7 +509,7 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                 scope.launch {
                     runCatching { repo.restore(snap) }
                         .onSuccess {
-                            budgetInput = Money.toInput(snap.settings.monthlyBudgetCents)
+                            budgetInput = Money.toInput(snap.settings.budget.forMonth(budgetMonth))
                             repo.runDueStandingOrders()
                             message(context.getString(R.string.settings_backup_imported))
                         }

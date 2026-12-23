@@ -116,7 +116,7 @@ fun AnalyticsScreen() {
         val list = if (sankeyYear) all.filter { it.date.year == month.year } else all.filter { YearMonth.from(it.date) == month }
         SankeyBuilder.build(list, types, categories, sankeyByCategory)
     }
-    val budget = BudgetState(settings.monthlyBudgetCents, summary.budgetUsed, settings.warnPercent)
+    val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent)
     val money = Ez.money
     val sankeyBackground = MaterialTheme.colorScheme.surfaceContainerHigh
     val layer = rememberGraphicsLayer()
@@ -197,16 +197,29 @@ fun AnalyticsScreen() {
             }
 
             SectionCard(title = stringResource(R.string.analytics_balance)) {
-                AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver, indent = true)
-                AmountRow(stringResource(R.string.analytics_balance_net), balance.net, indent = true, signed = true)
-                if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, indent = true, signed = true)
-                if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, indent = true, signed = true)
+                // The month's own result first; what was already there is shown apart from it.
+                AmountRow(
+                    stringResource(R.string.analytics_balance_net),
+                    balance.net,
+                    emphasized = true,
+                    signed = true,
+                    color = if (balance.net >= 0) money.income else money.expense,
+                )
+                Text(
+                    stringResource(R.string.analytics_balance_net_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                AmountRow(stringResource(R.string.analytics_balance_carried_over), balance.carriedOver)
+                if (balance.adjustments != 0L) AmountRow(stringResource(R.string.kind_adjustment), balance.adjustments, signed = true)
+                if (balance.exchange != 0L) AmountRow(stringResource(R.string.analytics_balance_exchange), balance.exchange, signed = true)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 AmountRow(
                     stringResource(R.string.analytics_balance_end, month.monthName()),
                     balance.end,
                     emphasized = true,
-                    color = if (balance.end >= 0) money.income else money.expense,
+                    color = if (balance.end >= 0) MaterialTheme.colorScheme.onSurface else money.expense,
                 )
             }
 

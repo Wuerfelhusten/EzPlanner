@@ -27,18 +27,24 @@ object BudgetDebt {
     fun entries(
         all: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
-        budgetCents: Long,
+        budget: BudgetPlan,
         since: YearMonth,
         today: LocalDate,
         fx: Fx = Fx.current,
     ): List<Entry> {
-        if (budgetCents <= 0) return emptyList()
+
         val budgetTypes = types.filter { it.countsTowardBudget }.map { it.id }.toSet()
         val current = YearMonth.from(today)
         val result = mutableListOf<Entry>()
         var debt = 0L
         var month = since
         while (!month.isAfter(current)) {
+            val budgetCents = budget.forMonth(month)
+            // A month without a budget can neither overdraw it nor pay anything back.
+            if (budgetCents <= 0) {
+                month = month.plusMonths(1)
+                continue
+            }
             val used = used(all, budgetTypes, month, today, fx)
             val over = (used - budgetCents).coerceAtLeast(0)
             if (over > 0) {

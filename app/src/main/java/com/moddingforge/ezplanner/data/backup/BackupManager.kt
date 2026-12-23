@@ -17,6 +17,7 @@ import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.BudgetPlan
 import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.i18n.Builtins
@@ -25,6 +26,7 @@ import com.moddingforge.ezplanner.ui.labelRes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * Backup format (JSON, versioned). Dates are ISO strings ("2026-11-22"), amounts are cents.
@@ -49,7 +51,11 @@ data class BackupFile(
     }
 }
 
-@Serializable data class BSettings(val monthlyBudgetCents: Long, val warnPercent: Int, val baseCurrency: String = "EUR")
+@Serializable data class BSettings(
+    val monthlyBudgetCents: Long, val warnPercent: Int, val baseCurrency: String = "EUR",
+    /** Month ("2026-12") -> budget from then on. Missing in backups before 2.9.0. */
+    val budgetChanges: Map<String, Long> = emptyMap(),
+)
 
 @Serializable data class BExpenseType(
     val id: Long, val name: String, val countsTowardBudget: Boolean, val sortOrder: Int, val builtin: Boolean,
@@ -106,7 +112,10 @@ object BackupManager {
         BackupFile.serializer(),
         BackupFile(
             createdAt = now.toString(),
-            settings = BSettings(s.settings.monthlyBudgetCents, s.settings.warnPercent, s.settings.baseCurrency),
+            settings = BSettings(
+                s.settings.budget.base, s.settings.warnPercent, s.settings.baseCurrency,
+                s.settings.budget.changes.mapKeys { it.key.toString() },
+            ),
             expenseTypes = s.expenseTypes.map { BExpenseType(it.id, it.name, it.countsTowardBudget, it.sortOrder, it.builtin, it.countsAsSaving) },
             categories = s.categories.map { BCategory(it.id, it.name, it.color, it.sortOrder) },
             pots = s.pots.map {
@@ -172,7 +181,11 @@ object BackupManager {
                         it.toAmountCents,
                     )
                 },
-                settings = Settings(file.settings.monthlyBudgetCents, file.settings.warnPercent, baseCurrency = file.settings.baseCurrency),
+                settings = Settings(
+                    BudgetPlan(file.settings.monthlyBudgetCents, file.settings.budgetChanges.mapKeys { YearMonth.parse(it.key) }),
+                    file.settings.warnPercent,
+                    baseCurrency = file.settings.baseCurrency,
+                ),
                 accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived, it.currency) }
                     .ifEmpty { listOf(DefaultData.mainAccount) },
             )

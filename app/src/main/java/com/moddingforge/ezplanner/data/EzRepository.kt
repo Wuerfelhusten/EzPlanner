@@ -307,7 +307,7 @@ class EzRepository(
             val all = txDao.getAll()
             val existing = all.filter(BudgetDebt::isAuto)
             val wanted = if (s.budgetDebt) {
-                BudgetDebt.entries(all, typeDao.getAll(), s.monthlyBudgetCents, YearMonth.parse(s.budgetDebtSince!!), today, currentFx())
+                BudgetDebt.entries(all, typeDao.getAll(), s.budget, YearMonth.parse(s.budgetDebtSince!!), today, currentFx())
             } else {
                 emptyList()
             }
@@ -385,8 +385,9 @@ class EzRepository(
 
     // --- Settings ------------------------------------------------------------------------------
 
-    suspend fun setBudget(cents: Long) {
-        settingsStore.setBudget(cents)
+    /** Budget of [month], see [com.moddingforge.ezplanner.domain.BudgetPlan.with]. */
+    suspend fun setBudget(month: YearMonth, cents: Long) {
+        settingsStore.setBudget(settingsStore.current().budget.with(month, cents, YearMonth.now()))
         syncBudgetDebt()
     }
 

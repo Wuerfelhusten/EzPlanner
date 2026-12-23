@@ -1,0 +1,71 @@
+package com.moddingforge.ezplanner.domain
+
+import com.moddingforge.ezplanner.data.Settings
+import com.moddingforge.ezplanner.data.Snapshot
+import com.moddingforge.ezplanner.data.backup.BackupManager
+import com.moddingforge.ezplanner.data.db.DefaultData
+import com.moddingforge.ezplanner.data.db.TransactionEntity
+import com.moddingforge.ezplanner.data.db.TxKind
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
+
+class BudgetPlanTest {
+    private val oct = YearMonth.of(2026, 10)
+    private val nov = YearMonth.of(2026, 11)
+    private val dec = YearMonth.of(2026, 12)
+    private val jan = YearMonth.of(2027, 1)
+    private fun BudgetPlan.months() = listOf(oct, nov, dec, jan).map(::forMonth)
+
+    @Test
+    fun `a change applies from its month on and keeps earlier months`() {
+        val first = BudgetPlan().with(nov, 50000, nov)
+        assertEquals(BudgetPlan(50000), first)
+        assertEquals(listOf(50000L, 50000L, 40000L, 40000L), first.with(dec, 40000, dec).months())
+        // Planned ahead in November.
+        assertEquals(listOf(50000L, 50000L, 40000L, 40000L), first.with(dec, 40000, nov).months())
+    }
+
+    @Test
+    fun `a past month is corrected on its own`() {
+        val p = BudgetPlan(40000).with(nov, 50000, dec)
+        assertEquals(listOf(40000L, 50000L, 40000L, 40000L), p.months())
+        // Later changes and undoing the correction leave the other months alone.
+        assertEquals(listOf(40000L, 50000L, 30000L, 30000L), p.with(dec, 30000, dec).months())
+        assertEquals(BudgetPlan(40000), p.with(nov, 40000, dec))
+    }
+
+    @Test
+    fun `survives storing and backup`() {
+        val p = BudgetPlan(50000, mapOf(dec to 40000L, jan to 0L))
+        assertEquals(p.changes, BudgetPlan.decodeChanges(p.encodeChanges()))
+        assertEquals(emptyMap<YearMonth, Long>(), BudgetPlan.decodeChanges(null))
+        val s = Snapshot(DefaultData.expenseTypes, emptyList(), emptyList(), emptyList(), emptyList(), Settings(budget = p))
+        val text = BackupManager.toJson(s)
+        assertEquals(p, BackupManager.fromJson(text).settings.budget)
+        // Backups before 2.9.0 only have the one budget.
+        val old = text.replace(Regex(",\\s*\"budgetChanges\": \\{[^}]*\\}"), "")
+        assertEquals(BudgetPlan(50000), BackupManager.fromJson(old).settings.budget)
+    }
+
+    @Test
+    fun `overdraft is measured against the budget of its month`() {
+        fun spend(cents: Long, date: String) = TransactionEntity(
+            date = LocalDate.parse(date), amountCents = cents, kind = TxKind.EXPENSE, title = "", expenseTypeId = DefaultData.TYPE_BUDGET,
+        )
+        val all = listOf(spend(45000, "2026-11-10"), spend(45000, "2026-12-10"))
+        val plan = BudgetPlan(50000, mapOf(dec to 40000L))
+        val entries = BudgetDebt.entries(all, DefaultData.expenseTypes, plan, nov, LocalDate.parse("2026-12-20"))
+        assertEquals(listOf("budget-debt:2026-12" to 5000L), entries.map { it.key to it.amountCents })
+    }
+
+    @Test
+    fun `what is carried over does not change the month's result`() {
+        fun income(cents: Long, date: String) = TransactionEntity(date = LocalDate.parse(date), amountCents = cents, kind = TxKind.INCOME, title = "")
+        val month = listOf(income(10000, "2026-12-05"))
+        val before = income(99900, "2026-11-05")
+        assertEquals(BalanceCarry.of(dec, month).net, BalanceCarry.of(dec, month + before).net)
+        assertEquals(99900L, BalanceCarry.of(dec, month + before).carriedOver)
+    }
+}

@@ -102,8 +102,9 @@
     <string name="analytics_balance">Solde du compte</string>
     <string name="analytics_balance_carried_over">Reporté du mois précédent</string>
     <string name="analytics_balance_net">Reste de ce mois</string>
+    <string name="analytics_balance_net_hint">Ce mois uniquement, sans le montant reporté.</string>
     <string name="analytics_balance_exchange">Écarts de change</string>
-    <string name="analytics_balance_end">Fin %s</string>
+    <string name="analytics_balance_end">Solde fin %s</string>
     <string name="analytics_monthly_budget">Budget mensuel</string>
     <string name="analytics_budget">Budget</string>
     <string name="analytics_budget_used">Utilisé</string>
@@ -449,6 +450,10 @@
     <string name="settings_budget_per_month">Budget par mois</string>
     <!-- %d = pourcentage, p. ex. 80 -->
     <string name="settings_budget_warn">Alerte à partir de %d %% utilisés</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_from_month">Valable dès %s, jusqu\'à la prochaine modification. Les mois précédents gardent leur budget.</string>
+    <!-- %s = month and year -->
+    <string name="settings_budget_only_month">Mois passé : la modification ne concerne que %s.</string>
     <string name="settings_budget_save">Enregistrer le budget</string>
     <string name="settings_budget_saved">Budget enregistré</string>
     <string name="settings_budget_over">Budget dépassé</string>

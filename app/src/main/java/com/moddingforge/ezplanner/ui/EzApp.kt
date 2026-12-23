@@ -87,7 +87,7 @@ fun EzApp() {
     val transactions by repo.transactions.collectAsStateWithLifecycle(emptyList())
     val settings by repo.settings.collectAsStateWithLifecycle(null)
     val potBalances by repo.potBalances.collectAsStateWithLifecycle(emptyMap())
-    LaunchedEffect(transactions, settings?.monthlyBudgetCents, settings?.budgetDebt) {
+    LaunchedEffect(transactions, settings?.budget, settings?.budgetDebt) {
         if (settings != null) repo.syncBudgetDebt()
     }
     LaunchedEffect(potBalances) { repo.archiveReachedGoals(potBalances) }

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.moddingforge.ezplanner.R
+import com.moddingforge.ezplanner.domain.BudgetPlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -22,7 +23,8 @@ enum class OverviewBlock(@StringRes val labelRes: Int) {
 }
 
 data class Settings(
-    val monthlyBudgetCents: Long = 0,
+    /** The monthly budget, with its changes over time. */
+    val budget: BudgetPlan = BudgetPlan(),
     /** Warn when this share of the budget is used up. */
     val warnPercent: Int = 80,
     /** Keep an overdrawn budget as a debt pot. */
@@ -53,6 +55,7 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 
 class SettingsStore(private val context: Context) {
     private val budgetKey = longPreferencesKey("monthly_budget_cents")
+    private val budgetChangesKey = stringPreferencesKey("monthly_budget_changes")
     private val warnKey = intPreferencesKey("warn_percent")
     private val debtKey = booleanPreferencesKey("budget_debt")
     private val debtSinceKey = stringPreferencesKey("budget_debt_since")
@@ -71,7 +74,7 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         val order = p[orderKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }.orEmpty()
         Settings(
-            monthlyBudgetCents = p[budgetKey] ?: 0,
+            budget = BudgetPlan(p[budgetKey] ?: 0, BudgetPlan.decodeChanges(p[budgetChangesKey])),
             warnPercent = p[warnKey] ?: 80,
             budgetDebt = p[debtKey] ?: true,
             budgetDebtSince = p[debtSinceKey],
@@ -92,8 +95,11 @@ class SettingsStore(private val context: Context) {
 
     suspend fun current(): Settings = settings.first()
 
-    suspend fun setBudget(cents: Long) {
-        context.dataStore.edit { it[budgetKey] = cents }
+    suspend fun setBudget(plan: BudgetPlan) {
+        context.dataStore.edit {
+            it[budgetKey] = plan.base
+            it[budgetChangesKey] = plan.encodeChanges()
+        }
     }
 
     suspend fun setWarnPercent(percent: Int) {
@@ -139,7 +145,8 @@ class SettingsStore(private val context: Context) {
     /** Restore from a backup: budget values only, the look of the app stays as it is. */
     suspend fun replace(settings: Settings) {
         context.dataStore.edit {
-            it[budgetKey] = settings.monthlyBudgetCents
+            it[budgetKey] = settings.budget.base
+            it[budgetChangesKey] = settings.budget.encodeChanges()
             it[warnKey] = settings.warnPercent
             // Amounts in the backup are in its base currency.
             it[baseCurrencyKey] = settings.baseCurrency
