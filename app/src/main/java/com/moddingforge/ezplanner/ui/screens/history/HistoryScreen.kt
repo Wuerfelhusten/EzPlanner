@@ -94,7 +94,7 @@ private enum class Filter(@StringRes val label: Int, val matches: (TransactionEn
     ALL(R.string.history_filter_all, { true }),
     INCOME(R.string.kind_income, { it.kind == TxKind.INCOME }),
     EXPENSE(R.string.history_filter_expenses, { it.kind == TxKind.EXPENSE }),
-    POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.POT_ADJUSTMENT }),
+    POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind.potsOnly }),
     ADJUST(R.string.history_filter_adjustments, { it.kind == TxKind.ADJUSTMENT }),
     TRANSFERS(R.string.history_filter_transfers, { it.kind == TxKind.TRANSFER }),
 }
@@ -136,7 +136,8 @@ fun HistoryScreen(nav: NavController) {
             name(categories.firstOrNull { it.id == tx.categoryId }?.name),
             name(types.firstOrNull { it.id == tx.expenseTypeId }?.name),
             name(pots.firstOrNull { it.id == tx.potId }?.name),
-            Money.format(tx.amountCents, if (tx.kind == TxKind.POT_ADJUSTMENT) Fx.current.base else Fx.current.currencyOf(tx.accountId)),
+            name(pots.firstOrNull { it.id == tx.toPotId }?.name),
+            Money.format(tx.amountCents, if (tx.kind.potsOnly) Fx.current.base else Fx.current.currencyOf(tx.accountId)),
         )
     }
     val inMonth = if (searching && query.isNotBlank()) {
@@ -338,6 +339,10 @@ private fun HistoryItem(
         TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name?.let { localized(it) }, tx.kind.label())
         TxKind.ADJUSTMENT -> listOf(tx.kind.label())
         TxKind.TRANSFER -> listOf("${accountName(tx.accountId)} → ${accountName(tx.toAccountId)}")
+        TxKind.POT_TRANSFER -> listOf(
+            listOfNotNull(pot, pots.firstOrNull { it.id == tx.toPotId }).map { localized(it.name) }.joinToString(" → "),
+            tx.kind.label(),
+        )
     }.let { parts ->
         when {
             !tx.carryOver -> parts
@@ -346,10 +351,11 @@ private fun HistoryItem(
         }
     }.let { parts ->
         // With several accounts, show on which account it happened.
-        if (accounts.size > 1 && tx.kind != TxKind.TRANSFER && tx.kind != TxKind.POT_ADJUSTMENT) parts + listOfNotNull(accountName(tx.accountId)) else parts
+        if (accounts.size > 1 && tx.kind != TxKind.TRANSFER && !tx.kind.potsOnly) parts + listOfNotNull(accountName(tx.accountId)) else parts
     }.joinToString(" · ") + if (tx.date.isAfter(java.time.LocalDate.now())) " · $planned" else ""
     val (amountText, color) = when (tx.kind) {
         TxKind.POT_ADJUSTMENT -> Money.formatSigned(tx.amountCents) to Ez.money.transfer
+        TxKind.POT_TRANSFER -> Money.format(tx.amountCents) to Ez.money.transfer
         TxKind.TRANSFER -> (if (accountFilter == 0L) Money.format(tx.amountCents, cur) else Money.formatSigned(delta, cur)) to Ez.money.transfer
         TxKind.ADJUSTMENT -> Money.formatSigned(delta, cur) to Ez.money.adjustment
         TxKind.TO_POT, TxKind.FROM_POT -> Money.formatSigned(delta, cur) to Ez.money.transfer

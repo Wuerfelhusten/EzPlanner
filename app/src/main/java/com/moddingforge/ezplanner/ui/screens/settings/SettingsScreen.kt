@@ -89,6 +89,8 @@ import com.moddingforge.ezplanner.data.backup.BackupManager
 import com.moddingforge.ezplanner.data.db.AccountEntity
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.DefaultData
+import com.moddingforge.ezplanner.data.db.Overdraft
+import com.moddingforge.ezplanner.ui.components.OverdraftChoice
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.domain.Formats
 import com.moddingforge.ezplanner.domain.Money
@@ -297,6 +299,19 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                         }
                         Hint(stringResource(R.string.settings_accounts_hint))
                     }
+                    SectionCard(title = stringResource(R.string.overdraft_title)) {
+                        val overdraft = settings?.overdraft ?: Overdraft.ASK
+                        OverdraftChoice(stringResource(R.string.overdraft_default), overdraft) { scope.launch { repo.setOverdraft(it) } }
+                        Hint(stringResource(R.string.overdraft_default_hint))
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    repo.setOverdraftForAll(overdraft)
+                                    message(context.getString(R.string.overdraft_applied))
+                                }
+                            },
+                        ) { Text(stringResource(R.string.overdraft_apply_all)) }
+                    }
                 }
 
                 SettingsSection.TYPES -> {
@@ -458,6 +473,7 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
     editAccount?.let { a ->
         val base = settings?.baseCurrency ?: "EUR"
         var currency by remember(a) { mutableStateOf(if (a.id == 0L) base else a.currency) }
+        var overdraft by remember(a) { mutableStateOf(if (a.id == 0L) settings?.overdraft ?: Overdraft.ASK else a.overdraft) }
         var used by remember(a) { mutableStateOf(a.id != 0L) }
         LaunchedEffect(a) { if (a.id != 0L) used = repo.isAccountUsed(a.id) }
         NameDialog(
@@ -471,8 +487,9 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                     label = stringResource(R.string.region_account_currency),
                     supportingText = if (used) stringResource(R.string.region_account_currency_locked) else null,
                 ) { currency = it }
+                OverdraftChoice(stringResource(R.string.overdraft_title), overdraft) { overdraft = it }
             },
-        ) { name -> scope.launch { repo.saveAccount(a.copy(name = name, currency = currency)) } }
+        ) { name -> scope.launch { repo.saveAccount(a.copy(name = name, currency = currency, overdraft = overdraft)) } }
     }
     deleteType?.let { t ->
         ConfirmDialog(

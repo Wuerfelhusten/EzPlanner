@@ -51,8 +51,10 @@
     <string name="kind_adjustment">Kontostand-Anpassung</string>
     <string name="kind_pot_adjustment">Topf-Korrektur</string>
     <string name="kind_transfer">Umbuchung</string>
+    <string name="kind_pot_transfer">Zwischen Töpfen</string>
     <string name="pot_action_deposit">Einzahlen</string>
     <string name="pot_action_withdraw">Entnehmen</string>
+    <string name="pot_action_move">In anderen Topf</string>
     <string name="pot_action_correct_savings">Korrektur / Zinsen</string>
     <string name="pot_action_borrowed">Geld geliehen bekommen</string>
     <string name="pot_action_repaid">Zurückgezahlt</string>
@@ -93,7 +95,7 @@
     <string name="analytics_saving_investing">Sparen &amp; Investieren</string>
     <string name="analytics_saved_net">Gespart (netto)</string>
     <string name="analytics_to_pots">In Töpfe</string>
-    <string name="analytics_from_pots">Aus Töpfen</string>
+    <string name="analytics_from_pots">Aus Töpfen geholt</string>
     <string name="analytics_saving_hint">Sparen ist weder Einkommen noch Ausgabe – das Geld bleibt deins.</string>
     <string name="analytics_result">Ergebnis</string>
     <string name="analytics_saved">Gespart</string>
@@ -129,7 +131,7 @@
     <string name="analytics_no_expenses_month">Keine Ausgaben in diesem Monat.</string>
     <string name="analytics_no_category">Ohne Kategorie</string>
     <string name="analytics_no_type">Ohne Typ</string>
-    <string name="analytics_last_6_months">Letzte 6 Monate</string>
+    <string name="analytics_last_6_months">Letzte Monate</string>
     <string name="analytics_last_6_months_hint">Ohne Sparen, Investieren und Kontostand-Anpassungen.</string>
 
     <!-- Money flow chart nodes -->
@@ -206,6 +208,7 @@
     <string name="booking_pot_action">Vorgang</string>
     <string name="booking_pot_hint_deposit">Geld geht vom Konto ab.</string>
     <string name="booking_pot_hint_withdraw">Geld kommt aufs Konto.</string>
+    <string name="booking_pot_hint_move">Wechselt nur den Topf. Konto, „Übrig“ und „Gespart“ bleiben gleich.</string>
     <string name="booking_pot_hint_adjust">Ändert nur den Topf, nicht das Konto. Negative Beträge verringern den Topf.</string>
     <string name="booking_transfer_from">Von</string>
     <string name="booking_transfer_to">Nach</string>
@@ -221,7 +224,7 @@
     <!-- %s = name of the next month -->
     <string name="booking_carry_for_month_hint">Das Geld ist sofort auf dem Konto, zählt in der Auswertung aber erst im %s.</string>
     <string name="booking_carry_pay">Aus Übertrag vom Vormonat bezahlen</string>
-    <string name="booking_carry_pay_hint">Verringert „Übrig in diesem Monat“ nicht.</string>
+    <string name="booking_carry_pay_hint">Verringert „Übrig in diesem Monat“ nicht, soweit vom Vormonat Geld da ist.</string>
     <string name="booking_planned_hint">Geplant: zählt erst ab dem %s zum Kontostand.</string>
     <string name="booking_submit">Buchen</string>
     <string name="booking_from_order">Aus Dauerauftrag „%1$s“ (fällig am %2$s). Änderungen gelten nur für diese Buchung.</string>
@@ -475,7 +478,45 @@
     <string name="settings_remove">Entfernen</string>
     <string name="settings_accounts_hint">Mit mehreren Konten (z. B. Tagesgeld oder ein Urlaubskonto) bekommst du in Buchungen und Daueraufträgen eine Kontoauswahl und kannst Geld zwischen den Konten umbuchen. Mit nur einem Konto bleibt alles wie gewohnt.</string>
     <string name="settings_account_new">Neues Konto</string>
-    <string name="settings_account_rename">Konto umbenennen</string>
+    <string name="settings_account_rename">Konto bearbeiten</string>
+    <string name="overdraft_title">Überziehen</string>
+    <string name="overdraft_allow">Erlauben</string>
+    <string name="overdraft_ask">Nachfragen</string>
+    <string name="overdraft_block">Nicht erlauben</string>
+    <string name="overdraft_allow_hint">Buchungen dürfen ohne Nachfrage ins Minus gehen.</string>
+    <string name="overdraft_ask_hint">Vor einer Buchung ins Minus fragt die App nach.</string>
+    <string name="overdraft_block_hint">Buchungen ins Minus sind gesperrt. Daueraufträge werden trotzdem gebucht.</string>
+    <string name="overdraft_default">Standard für neue Spartöpfe und Konten</string>
+    <string name="overdraft_default_hint">Bei jedem Topf und Konto lässt sich das einzeln ändern.</string>
+    <string name="overdraft_apply_all">Für alle bestehenden übernehmen</string>
+    <string name="overdraft_applied">Für alle Spartöpfe und Konten übernommen</string>
+    <string name="overdraft_dialog_title">Nicht genug Geld da</string>
+    <string name="overdraft_dialog_line">%1$s: %2$s vorhanden, danach %3$s.</string>
+    <string name="overdraft_dialog_blocked">Überziehen ist bei „%1$s“ nicht erlaubt. Das kannst du beim Topf oder Konto ändern.</string>
+    <string name="overdraft_dialog_confirm">Trotzdem buchen</string>
+    <string name="setup_welcome">Willkommen bei EzPlanner</string>
+    <string name="setup_skip">Überspringen</string>
+    <string name="setup_next">Weiter</string>
+    <string name="setup_finish">Los geht’s</string>
+    <string name="setup_balance_title">Wie viel ist gerade auf deinem Konto?</string>
+    <string name="setup_balance_text">Davon ausgehend rechnet die App weiter. Du kannst den Stand jederzeit korrigieren.</string>
+    <string name="setup_balance_field">Kontostand (optional)</string>
+    <string name="setup_backup_hint">Du hast schon ein Backup? Dann überspringe die Einrichtung und stelle es unter Einstellungen → Datensicherung wieder her.</string>
+    <string name="setup_salary_title">Bekommst du regelmäßig Geld?</string>
+    <string name="setup_salary_text">Gehalt, Rente oder BAföG: Es wird jeden Monat automatisch gebucht, und die App rechnet damit bis zum Monatsende voraus. Lass das Feld leer, wenn es nicht passt.</string>
+    <string name="setup_salary_field">Betrag pro Monat (optional)</string>
+    <string name="setup_salary_date">Nächster Zahltag</string>
+    <string name="setup_salary_order">Gehalt</string>
+    <string name="setup_budget_title">Wie viel willst du im Monat höchstens ausgeben?</string>
+    <string name="setup_budget_text">Für Einkäufe, Freizeit und Ähnliches. Miete und andere Fixkosten zählen nicht dazu. Lass das Feld leer, wenn du kein Budget möchtest.</string>
+    <string name="setup_overdraft_title">Was soll passieren, wenn das Geld nicht reicht?</string>
+    <string name="setup_overdraft_text">Gilt für dein Konto und neue Spartöpfe. Bei jedem einzeln änderbar, der Standard steht unter Einstellungen → Konten.</string>
+    <string name="setup_tips_title">Fertig! So geht es weiter</string>
+    <string name="setup_tips_text">Mehr brauchst du für den Anfang nicht.</string>
+    <string name="setup_tip_book">Mit dem Plus unten in der Mitte trägst du Ausgaben und Einkommen ein.</string>
+    <string name="setup_tip_orders">Miete, Abos und alles Regelmäßige trägst du einmal ein, danach bucht die App selbst.</string>
+    <string name="setup_tip_pots">Leg in der Übersicht Geld für Ziele zur Seite, zum Beispiel für den Urlaub.</string>
+    <string name="setup_tip_analytics">Hier siehst du, was im Monat übrig bleibt und wohin das Geld geht.</string>
     <!-- %s = Kontoname -->
     <string name="settings_account_remove_title">„%s“ entfernen?</string>
     <string name="settings_account_remove_text">Ein Konto ohne Buchungen wird gelöscht. Hat es schon Buchungen oder Daueraufträge, wird es archiviert: Es taucht nicht mehr in der Auswahl auf, die Buchungen bleiben erhalten.</string>
@@ -619,4 +660,66 @@
     <string name="highlight_carry_text">Aus einem Topf entnehmen und erst im nächsten Monat zählen lassen.</string>
     <string name="highlight_budget_title">Budget pro Monat</string>
     <string name="highlight_budget_text">Eine Änderung gilt ab dem gewählten Monat, frühere Monate behalten ihr Budget.</string>
+
+    <!-- Year in review (ui/screens/review) -->
+    <!-- %d = year -->
+    <string name="review_card_title">Dein Jahresrückblick %d</string>
+    <string name="review_card_text">Tippe, um dein Jahr anzusehen</string>
+    <!-- %s = year or period, e.g. "Nov – Dez 2026" -->
+    <string name="review_title">Mein Geldjahr %s</string>
+    <string name="review_intro_lead">Dein Geldjahr</string>
+    <string name="review_intro_full">Zwölf Monate, alle Buchungen. Schauen wir mal, wo das Geld geblieben ist.</string>
+    <!-- %s = month name -->
+    <string name="review_intro_one">Du hast im %s angefangen. Hier ist dein erster Monat.</string>
+    <!-- %1$s = month name, %2$d = number of months (2 or more) -->
+    <string name="review_intro_part">Du bist seit %1$s dabei. Hier sind deine ersten %2$d Monate.</string>
+    <string name="review_intro_hint">Tippen zum Weiterblättern. Alles wird nur auf deinem Gerät berechnet.</string>
+    <string name="review_spent_lead">Du hast ausgegeben</string>
+    <plurals name="review_spent_count">
+        <item quantity="one">In %d Buchung.</item>
+        <item quantity="other">In %d Buchungen.</item>
+    </plurals>
+    <string name="review_spent_average">Das sind im Schnitt %s pro Monat.</string>
+    <!-- %1$d = percent, %2$d = year before -->
+    <string name="review_more">Pro Monat %1$d %% mehr als %2$d.</string>
+    <string name="review_less">Pro Monat %1$d %% weniger als %2$d.</string>
+    <string name="review_same">Pro Monat genauso viel wie %d.</string>
+    <string name="review_categories_lead">Am meisten ging in</string>
+    <string name="review_biggest_lead">Deine größte einzelne Ausgabe</string>
+    <!-- %1$s = title, %2$s = date -->
+    <string name="review_biggest_text">%1$s am %2$s</string>
+    <string name="review_favorite_lead">Am häufigsten gebucht</string>
+    <!-- %1$d = how often, %2$s = amount -->
+    <plurals name="review_favorite_text">
+        <item quantity="one">%1$d Mal, zusammen %2$s</item>
+        <item quantity="other">%1$d Mal, zusammen %2$s</item>
+    </plurals>
+    <string name="review_month_lead">Teuerster Monat</string>
+    <string name="review_month_text">Mit %s Ausgaben.</string>
+    <!-- %1$s = month name, %2$s = amount -->
+    <string name="review_month_cheapest">Am sparsamsten warst du im %1$s: %2$s.</string>
+    <string name="review_free_lead">Ohne eine einzige Ausgabe</string>
+    <plurals name="review_free_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+    <!-- %d = number of days -->
+    <string name="review_free_text">Von %d Tagen, Daueraufträge nicht mitgezählt.</string>
+    <string name="review_saved_lead">Du hast gespart</string>
+    <string name="review_saved_percent">Das sind %d %% deines Einkommens.</string>
+    <string name="review_budget_lead">Monatsbudget eingehalten</string>
+    <!-- %1$d = months within the budget, %2$d = months with a budget -->
+    <string name="review_budget_kept">In %1$d von %2$d Monaten</string>
+    <string name="review_fact_rate">Sparquote</string>
+    <string name="review_fact_budget">Monate im Budget</string>
+    <string name="review_fact_free">Tage ohne Ausgabe</string>
+    <string name="review_show_amounts">Beträge im Bild zeigen</string>
+    <string name="review_share">Als Bild teilen</string>
+    <!-- %1$d = number of months, then income, expenses, saved -->
+    <string name="analytics_year_average">Schnitt aus %1$d Monaten: %2$s Einkommen, %3$s Ausgaben, unterm Strich %4$s gespart</string>
+    <string name="highlight_year_title">Jahresansicht im Geldfluss</string>
+    <string name="highlight_year_text">Zählt nur die Monate, in denen du die App genutzt hast, und zeigt den Durchschnitt pro Monat.</string>
+    <string name="highlight_move_title">Von Topf zu Topf</string>
+    <string name="highlight_move_text">Geld direkt in einen anderen Spartopf umbuchen, ohne Umweg über das Konto. Zu finden beim Buchen unter „Sparen“ und im Menü des Topfs.</string>
+    <string name="highlight_overdraft_text">Pro Spartopf und Konto wählbar: erlauben, nachfragen oder sperren. Bestehende bleiben auf „Erlauben“.</string>
 </resources>

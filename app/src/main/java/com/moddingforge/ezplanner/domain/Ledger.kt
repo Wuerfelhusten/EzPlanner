@@ -22,14 +22,14 @@ object Ledger {
         TxKind.INCOME, TxKind.FROM_POT -> tx.amountCents
         TxKind.EXPENSE, TxKind.TO_POT -> -tx.amountCents
         TxKind.ADJUSTMENT -> tx.amountCents
-        TxKind.POT_ADJUSTMENT, TxKind.TRANSFER -> 0
+        TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER -> 0
     }
 
     /** Same as [accountDelta], in the base currency at the booking day's rate. */
     fun baseDelta(tx: TransactionEntity, fx: Fx = Fx.current): Long = when (tx.kind) {
         TxKind.INCOME, TxKind.FROM_POT, TxKind.ADJUSTMENT -> fx.toBase(tx)
         TxKind.EXPENSE, TxKind.TO_POT -> -fx.toBase(tx)
-        TxKind.POT_ADJUSTMENT, TxKind.TRANSFER -> 0
+        TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER -> 0
     }
 
     /** Effect of a booking on one account, in that account's currency. */
@@ -58,6 +58,7 @@ object Ledger {
             TxKind.TO_POT -> if (iOwe) -amount else amount
             TxKind.FROM_POT -> if (iOwe) amount else -amount
             TxKind.POT_ADJUSTMENT -> tx.amountCents
+            TxKind.POT_TRANSFER -> if (pot.id == tx.toPotId) amount else -amount
             else -> 0
         }
     }
@@ -101,9 +102,24 @@ object Ledger {
         val result = pots.associate { it.id to 0L }.toMutableMap()
         for (tx in all) {
             if (tx.date.isAfter(asOf)) continue
-            val pot = tx.potId?.let(byId::get) ?: continue
-            result[pot.id] = result.getValue(pot.id) + potDelta(tx, pot, fx)
+            for (id in listOfNotNull(tx.potId, tx.toPotId)) {
+                val pot = byId[id] ?: continue
+                result[pot.id] = result.getValue(pot.id) + potDelta(tx, pot, fx)
+            }
         }
         return result
     }
+
+    /**
+     * Before [pot] is deleted with its bookings: transfers with other pots become corrections of the
+     * other pot, so that its balance stays as it is.
+     */
+    fun detachTransfers(all: List<TransactionEntity>, pot: PotEntity): List<TransactionEntity> =
+        all.filter { it.kind == TxKind.POT_TRANSFER }.mapNotNull { tx ->
+            when (pot.id) {
+                tx.potId -> tx.copy(kind = TxKind.POT_ADJUSTMENT, potId = tx.toPotId, toPotId = null)
+                tx.toPotId -> tx.copy(kind = TxKind.POT_ADJUSTMENT, toPotId = null, amountCents = -tx.amountCents)
+                else -> null
+            }
+        }
 }

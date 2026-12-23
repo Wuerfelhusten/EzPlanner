@@ -19,10 +19,23 @@ val TransactionEntity.paidFromCarryOver: Boolean
 /**
  * What the bookings counted in a month took from the carry-over. Money taken out of a pot for the month
  * is used first: it already counts in the month, so with both switches on it must not count twice.
+ * No more than [available] (see [carryOverAvailable]) can come from there; the rest is this month's money.
  */
-internal fun fromCarryOver(counted: List<TransactionEntity>, fx: Fx): Long {
+internal fun fromCarryOver(counted: List<TransactionEntity>, fx: Fx, available: Long): Long {
     val takenOut = counted.filter { it.kind == TxKind.FROM_POT && it.carryOver }.sumOf { fx.toBase(it) }
-    return (counted.filter { it.paidFromCarryOver }.sumOf { fx.toBase(it) } - takenOut).coerceAtLeast(0)
+    return (counted.filter { it.paidFromCarryOver }.sumOf { fx.toBase(it) } - takenOut).coerceAtMost(available).coerceAtLeast(0)
+}
+
+/**
+ * Money on the accounts in [month] that is not from this month: the balance at the end of the month
+ * before, without what was taken out of pots for this one. A balance entered during the month
+ * ("Kontostand setzen") is money that was already there, too, e.g. right after the first start.
+ */
+fun carryOverAvailable(month: YearMonth, all: List<TransactionEntity>, fx: Fx = Fx.current): Long {
+    val start = Ledger.accountBalance(all, month.minusMonths(1).atEndOfMonth(), fx)
+    val before = all.filter { it.countedMonth == month && YearMonth.from(it.date) != month }.sumOf { fx.toBase(it) }
+    val set = all.filter { it.kind == TxKind.ADJUSTMENT && YearMonth.from(it.date) == month }.sumOf { fx.toBase(it) }
+    return (start - before + set.coerceAtLeast(0)).coerceAtLeast(0)
 }
 
 data class TypeAmount(val type: ExpenseTypeEntity?, val cents: Long)
@@ -52,20 +65,24 @@ data class MonthSummary(
     val incomeTotal: Long get() = incomeRegular + incomeOther
     val expensesTotal: Long get() = expensesByType.sumOf { it.cents }
     val invested: Long get() = investedByType.sumOf { it.cents }
-    val savedNet: Long get() = toPots - fromPots + invested
+    /** Put aside in the period, no matter what was taken out of pots. */
+    val setAside: Long get() = toPots + invested
+    /** What the savings really grew by: money out of a pot was saved before and does not count twice. */
+    val savedNet: Long get() = setAside - fromPots
     /** What is left of this month's money after expenses and saving. */
     val net: Long get() = incomeTotal - expensesTotal - savedNet + fromCarryOver
 }
 
 object MonthSummaryCalculator {
 
+    /** [all] must contain every booking up to the end of [month]: the carry-over depends on the earlier ones. */
     fun calculate(
         month: YearMonth,
         all: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         fx: Fx = Fx.current,
-    ): MonthSummary = summarize(all.filter { it.countedMonth == month }, types, categories, fx)
+    ): MonthSummary = summarize(all.filter { it.countedMonth == month }, types, categories, fx, carryOverAvailable(month, all, fx))
 
     fun calculate(
         from: LocalDate,
@@ -82,6 +99,7 @@ object MonthSummaryCalculator {
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         fx: Fx = Fx.current,
+        carryOver: Long = Long.MAX_VALUE,
     ): MonthSummary {
         val typeById = types.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
@@ -110,7 +128,7 @@ object MonthSummaryCalculator {
                 .sumOf { fx.toBase(it) },
             toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { fx.toBase(it) },
             fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { fx.toBase(it) },
-            fromCarryOver = fromCarryOver(list, fx),
+            fromCarryOver = fromCarryOver(list, fx, carryOver),
         )
     }
 }
@@ -149,7 +167,7 @@ data class BalanceCarry(
             val adjustments = corrections.sumOf { Ledger.baseDelta(it, fx) }
             val before = all.filter { it.countedMonth == month && YearMonth.from(it.date) != month }.sumOf { fx.toBase(it) }
             val forNext = flows.filter { it.countedMonth != month }.sumOf { fx.toBase(it) }
-            val paid = fromCarryOver(all.filter { it.countedMonth == month }, fx)
+            val paid = fromCarryOver(all.filter { it.countedMonth == month }, fx, carryOverAvailable(month, all, fx))
             return BalanceCarry(
                 carriedOver = start,
                 net = moved + before - forNext + paid,

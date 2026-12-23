@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.DropdownMenu
@@ -69,6 +70,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     val pot by repo.observePot(id).collectAsStateWithLifecycle(null)
     val history by repo.observePotTransactions(id).collectAsStateWithLifecycle(emptyList())
     val allOrders by repo.standingOrders.collectAsStateWithLifecycle(emptyList())
+    val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val potOrders = allOrders.filter { it.potId == id }
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
@@ -83,6 +85,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     // Kept by the app (budget debt): no manual bookings.
     val managed = p.system != null
     val potName = localized(p.name)
+    val canMove = p.kind == PotKind.SAVINGS && allPots.any { it.kind == PotKind.SAVINGS && !it.archived && it.id != p.id }
 
     Scaffold(
         topBar = {
@@ -102,6 +105,11 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                             },
                         )
                         if (!managed) {
+                            if (canMove) {
+                                entry(Icons.Default.SwapHoriz, stringResource(R.string.pot_action_move)) {
+                                    nav.navigate(Routes.newTransaction(TxKind.POT_TRANSFER, p.id))
+                                }
+                            }
                             entry(Icons.Default.Tune, stringResource(R.string.pots_adjust_without_account, p.actionLabel(TxKind.POT_ADJUSTMENT))) {
                                 nav.navigate(Routes.newTransaction(TxKind.POT_ADJUSTMENT, p.id))
                             }
@@ -210,7 +218,7 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                                 Text(tx.displayTitle(), style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     tx.date.formatDate() +
-                                        (if (tx.kind == TxKind.POT_ADJUSTMENT) " · $noAccount" else "") +
+                                        (if (tx.kind.potsOnly) " · $noAccount" else "") +
                                         (if (tx.date.isAfter(today)) " · $planned" else ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

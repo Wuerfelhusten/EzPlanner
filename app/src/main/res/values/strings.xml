@@ -59,8 +59,10 @@
     <string name="kind_adjustment">Balance adjustment</string>
     <string name="kind_pot_adjustment">Pot correction</string>
     <string name="kind_transfer">Transfer</string>
+    <string name="kind_pot_transfer">Between pots</string>
     <string name="pot_action_deposit">Deposit</string>
     <string name="pot_action_withdraw">Withdraw</string>
+    <string name="pot_action_move">To another pot</string>
     <string name="pot_action_correct_savings">Correction / interest</string>
     <string name="pot_action_borrowed">Money borrowed</string>
     <string name="pot_action_repaid">Paid back</string>
@@ -102,7 +104,7 @@
     <string name="analytics_saving_investing">Saving &amp; investing</string>
     <string name="analytics_saved_net">Saved (net)</string>
     <string name="analytics_to_pots">Into pots</string>
-    <string name="analytics_from_pots">From pots</string>
+    <string name="analytics_from_pots">Taken out of pots</string>
     <string name="analytics_saving_hint">Saving is neither income nor expense – the money stays yours.</string>
     <string name="analytics_result">Result</string>
     <string name="analytics_saved">Saved</string>
@@ -139,7 +141,7 @@
     <string name="analytics_no_expenses_month">No expenses this month.</string>
     <string name="analytics_no_category">No category</string>
     <string name="analytics_no_type">No type</string>
-    <string name="analytics_last_6_months">Last 6 months</string>
+    <string name="analytics_last_6_months">Recent months</string>
     <string name="analytics_last_6_months_hint">Excluding saving, investing and balance adjustments.</string>
 
     <!-- Money flow chart nodes -->
@@ -222,6 +224,7 @@
     <string name="booking_pot_action">Action</string>
     <string name="booking_pot_hint_deposit">Money leaves the account.</string>
     <string name="booking_pot_hint_withdraw">Money goes into the account.</string>
+    <string name="booking_pot_hint_move">Only changes the pot. The account, what is left over and what you saved stay the same.</string>
     <string name="booking_pot_hint_adjust">Only changes the pot, not the account. Negative amounts reduce the pot.</string>
     <string name="booking_transfer_from">From</string>
     <string name="booking_transfer_to">To</string>
@@ -241,7 +244,7 @@
     <!-- %s = name of the next month -->
     <string name="booking_carry_for_month_hint">The money is in the account right away, but only counts in the analytics in %s.</string>
     <string name="booking_carry_pay">Pay from last month’s money</string>
-    <string name="booking_carry_pay_hint">Does not reduce “Left over this month”.</string>
+    <string name="booking_carry_pay_hint">Does not reduce “Left over this month”, as far as there is money from last month.</string>
     <string name="booking_planned_hint">Planned: counts toward the balance only from %s.</string>
     <string name="booking_submit">Add</string>
     <!-- %1$s = standing order title, %2$s = due date -->
@@ -522,7 +525,45 @@
     <string name="settings_remove">Remove</string>
     <string name="settings_accounts_hint">With several accounts (e.g. a savings or holiday account) you get an account choice in bookings and standing orders and can transfer money between accounts. With only one account everything stays as usual.</string>
     <string name="settings_account_new">New account</string>
-    <string name="settings_account_rename">Rename account</string>
+    <string name="settings_account_rename">Edit account</string>
+    <string name="overdraft_title">Overdrawing</string>
+    <string name="overdraft_allow">Allow</string>
+    <string name="overdraft_ask">Ask</string>
+    <string name="overdraft_block">Don’t allow</string>
+    <string name="overdraft_allow_hint">Bookings may go below zero without asking.</string>
+    <string name="overdraft_ask_hint">The app asks before a booking goes below zero.</string>
+    <string name="overdraft_block_hint">Bookings that go below zero are blocked. Standing orders are booked anyway.</string>
+    <string name="overdraft_default">Default for new savings pots and accounts</string>
+    <string name="overdraft_default_hint">You can change it for each pot and account.</string>
+    <string name="overdraft_apply_all">Apply to all existing ones</string>
+    <string name="overdraft_applied">Applied to all savings pots and accounts</string>
+    <string name="overdraft_dialog_title">Not enough money</string>
+    <string name="overdraft_dialog_line">%1$s: %2$s available, %3$s afterwards.</string>
+    <string name="overdraft_dialog_blocked">Overdrawing is not allowed for “%1$s”. You can change that in the pot or account.</string>
+    <string name="overdraft_dialog_confirm">Book anyway</string>
+    <string name="setup_welcome">Welcome to EzPlanner</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_finish">Let’s go</string>
+    <string name="setup_balance_title">How much is in your account right now?</string>
+    <string name="setup_balance_text">The app calculates from there. You can correct the balance at any time.</string>
+    <string name="setup_balance_field">Account balance (optional)</string>
+    <string name="setup_backup_hint">Already have a backup? Skip the setup and restore it in the settings.</string>
+    <string name="setup_salary_title">Do you get money regularly?</string>
+    <string name="setup_salary_text">Salary, pension or a grant: it is booked automatically every month, and the app uses it to look ahead to the end of the month. Leave it empty if that doesn’t fit.</string>
+    <string name="setup_salary_field">Amount per month (optional)</string>
+    <string name="setup_salary_date">Next payday</string>
+    <string name="setup_salary_order">Salary</string>
+    <string name="setup_budget_title">How much do you want to spend per month at most?</string>
+    <string name="setup_budget_text">For groceries, leisure and the like. Rent and other fixed costs do not count. Leave it empty if you don’t want a budget.</string>
+    <string name="setup_overdraft_title">What should happen when there is not enough money?</string>
+    <string name="setup_overdraft_text">Applies to your account and new savings pots. You can change it for each one; the default is in the account settings.</string>
+    <string name="setup_tips_title">Done! Here is how to go on</string>
+    <string name="setup_tips_text">That is all you need to get started.</string>
+    <string name="setup_tip_book">Use the plus at the bottom to enter expenses and income.</string>
+    <string name="setup_tip_orders">Enter rent, subscriptions and everything regular once; the app books it from then on.</string>
+    <string name="setup_tip_pots">Put money aside for your goals on the overview, for example for a holiday.</string>
+    <string name="setup_tip_analytics">See what is left at the end of the month and where your money goes.</string>
     <!-- %s = account name -->
     <string name="settings_account_remove_title">Remove “%s”?</string>
     <string name="settings_account_remove_text">An account without bookings is deleted. If it already has bookings or standing orders, it is archived: it no longer appears in the selection, and its bookings are kept.</string>
@@ -672,4 +713,66 @@
     <string name="highlight_carry_text">Take money out of a pot and have it count only in the next month.</string>
     <string name="highlight_budget_title">Budget per month</string>
     <string name="highlight_budget_text">A change applies from the chosen month on, earlier months keep their budget.</string>
+
+    <!-- Year in review (ui/screens/review) -->
+    <!-- %d = year -->
+    <string name="review_card_title">Your %d in review</string>
+    <string name="review_card_text">Tap to look at your year</string>
+    <!-- %s = year or period, e.g. "Nov – Dec 2026" -->
+    <string name="review_title">My money year %s</string>
+    <string name="review_intro_lead">Your money year</string>
+    <string name="review_intro_full">Twelve months, every booking. Let\'s see where the money went.</string>
+    <!-- %s = month name -->
+    <string name="review_intro_one">You started in %s. Here is your first month.</string>
+    <!-- %1$s = month name, %2$d = number of months (2 or more) -->
+    <string name="review_intro_part">You have been here since %1$s. These are your first %2$d months.</string>
+    <string name="review_intro_hint">Tap to continue. Everything is calculated on your device only.</string>
+    <string name="review_spent_lead">You spent</string>
+    <plurals name="review_spent_count">
+        <item quantity="one">In %d booking.</item>
+        <item quantity="other">In %d bookings.</item>
+    </plurals>
+    <string name="review_spent_average">That is %s per month on average.</string>
+    <!-- %1$d = percent, %2$d = year before -->
+    <string name="review_more">%1$d %% more per month than in %2$d.</string>
+    <string name="review_less">%1$d %% less per month than in %2$d.</string>
+    <string name="review_same">Just as much per month as in %d.</string>
+    <string name="review_categories_lead">Most of it went into</string>
+    <string name="review_biggest_lead">Your biggest single expense</string>
+    <!-- %1$s = title, %2$s = date -->
+    <string name="review_biggest_text">%1$s on %2$s</string>
+    <string name="review_favorite_lead">Booked most often</string>
+    <!-- %1$d = how often, %2$s = amount -->
+    <plurals name="review_favorite_text">
+        <item quantity="one">%1$d time, %2$s in total</item>
+        <item quantity="other">%1$d times, %2$s in total</item>
+    </plurals>
+    <string name="review_month_lead">Most expensive month</string>
+    <string name="review_month_text">With %s of expenses.</string>
+    <!-- %1$s = month name, %2$s = amount -->
+    <string name="review_month_cheapest">You spent the least in %1$s: %2$s.</string>
+    <string name="review_free_lead">Without a single expense</string>
+    <plurals name="review_free_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <!-- %d = number of days -->
+    <string name="review_free_text">Out of %d days, not counting standing orders.</string>
+    <string name="review_saved_lead">You saved</string>
+    <string name="review_saved_percent">That is %d %% of your income.</string>
+    <string name="review_budget_lead">Kept the monthly budget</string>
+    <!-- %1$d = months within the budget, %2$d = months with a budget -->
+    <string name="review_budget_kept">In %1$d of %2$d months</string>
+    <string name="review_fact_rate">Savings rate</string>
+    <string name="review_fact_budget">Months within budget</string>
+    <string name="review_fact_free">Days without expenses</string>
+    <string name="review_show_amounts">Show amounts in the image</string>
+    <string name="review_share">Share as image</string>
+    <!-- %1$d = number of months, then income, expenses, saved -->
+    <string name="analytics_year_average">Average of %1$d months: %2$s income, %3$s expenses, %4$s net saved</string>
+    <string name="highlight_year_title">Year view of the money flow</string>
+    <string name="highlight_year_text">Only counts the months in which you used the app and shows the average per month.</string>
+    <string name="highlight_move_title">From pot to pot</string>
+    <string name="highlight_move_text">Move money straight to another savings pot, without going through the account. Find it when booking under “Saving” and in the pot’s menu.</string>
+    <string name="highlight_overdraft_text">Your choice for each savings pot and account: allow, ask or block. Existing ones stay on “Allow”.</string>
 </resources>

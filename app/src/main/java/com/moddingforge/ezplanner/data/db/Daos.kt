@@ -21,7 +21,7 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: Long): TransactionEntity?
 
-    @Query("SELECT * FROM transactions WHERE potId = :potId ORDER BY date DESC, id DESC")
+    @Query("SELECT * FROM transactions WHERE potId = :potId OR toPotId = :potId ORDER BY date DESC, id DESC")
     fun observeForPot(potId: Long): Flow<List<TransactionEntity>>
 
     @Query("SELECT MAX(dueDate) FROM transactions WHERE standingOrderId = :orderId")

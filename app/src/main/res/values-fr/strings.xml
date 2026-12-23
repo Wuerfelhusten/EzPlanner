@@ -51,8 +51,10 @@
     <string name="kind_adjustment">Ajustement du solde</string>
     <string name="kind_pot_adjustment">Correction de cagnotte</string>
     <string name="kind_transfer">Virement interne</string>
+    <string name="kind_pot_transfer">Entre cagnottes</string>
     <string name="pot_action_deposit">Verser</string>
     <string name="pot_action_withdraw">Retirer</string>
+    <string name="pot_action_move">Vers une autre cagnotte</string>
     <string name="pot_action_correct_savings">Correction / intérêts</string>
     <string name="pot_action_borrowed">Argent emprunté</string>
     <string name="pot_action_repaid">Remboursé</string>
@@ -94,7 +96,7 @@
     <string name="analytics_saving_investing">Épargne &amp; investissement</string>
     <string name="analytics_saved_net">Épargné (net)</string>
     <string name="analytics_to_pots">Vers les cagnottes</string>
-    <string name="analytics_from_pots">Depuis les cagnottes</string>
+    <string name="analytics_from_pots">Retiré des cagnottes</string>
     <string name="analytics_saving_hint">L\'épargne n\'est ni un revenu ni une dépense – l\'argent reste à vous.</string>
     <string name="analytics_result">Résultat</string>
     <string name="analytics_saved">Épargné</string>
@@ -130,7 +132,7 @@
     <string name="analytics_no_expenses_month">Aucune dépense ce mois-ci.</string>
     <string name="analytics_no_category">Sans catégorie</string>
     <string name="analytics_no_type">Sans type</string>
-    <string name="analytics_last_6_months">6 derniers mois</string>
+    <string name="analytics_last_6_months">Derniers mois</string>
     <string name="analytics_last_6_months_hint">Hors épargne, investissement et ajustements de solde.</string>
 
     <!-- Money flow chart nodes -->
@@ -207,6 +209,7 @@
     <string name="booking_pot_action">Opération</string>
     <string name="booking_pot_hint_deposit">L\'argent sort du compte.</string>
     <string name="booking_pot_hint_withdraw">L\'argent arrive sur le compte.</string>
+    <string name="booking_pot_hint_move">Change seulement de cagnotte. Le compte, le reste du mois et l\'épargne ne changent pas.</string>
     <string name="booking_pot_hint_adjust">Modifie uniquement la cagnotte, pas le compte. Les montants négatifs réduisent la cagnotte.</string>
     <string name="booking_transfer_from">De</string>
     <string name="booking_transfer_to">Vers</string>
@@ -222,7 +225,7 @@
     <!-- %s = name of the next month -->
     <string name="booking_carry_for_month_hint">L\'argent est tout de suite sur le compte, mais ne compte dans les analyses qu\'en %s.</string>
     <string name="booking_carry_pay">Payer avec le report du mois précédent</string>
-    <string name="booking_carry_pay_hint">Ne réduit pas le « Reste de ce mois ».</string>
+    <string name="booking_carry_pay_hint">Ne réduit pas le « Reste de ce mois », dans la limite de l\'argent restant du mois précédent.</string>
     <string name="booking_planned_hint">Prévu : compté dans le solde seulement à partir du %s.</string>
     <string name="booking_submit">Saisir</string>
     <string name="booking_from_order">Issue de l\'ordre permanent « %1$s » (échéance le %2$s). Les modifications ne concernent que cette opération.</string>
@@ -479,7 +482,45 @@
     <string name="settings_remove">Retirer</string>
     <string name="settings_accounts_hint">Avec plusieurs comptes (p. ex. un livret ou un compte vacances), vous pouvez choisir le compte dans les opérations et les ordres permanents et faire des virements internes entre comptes. Avec un seul compte, rien ne change.</string>
     <string name="settings_account_new">Nouveau compte</string>
-    <string name="settings_account_rename">Renommer le compte</string>
+    <string name="settings_account_rename">Modifier le compte</string>
+    <string name="overdraft_title">Découvert</string>
+    <string name="overdraft_allow">Autoriser</string>
+    <string name="overdraft_ask">Demander</string>
+    <string name="overdraft_block">Interdire</string>
+    <string name="overdraft_allow_hint">Les opérations peuvent passer en négatif sans confirmation.</string>
+    <string name="overdraft_ask_hint">L\'application demande confirmation avant de passer en négatif.</string>
+    <string name="overdraft_block_hint">Les opérations qui passent en négatif sont bloquées. Les ordres permanents sont exécutés quand même.</string>
+    <string name="overdraft_default">Par défaut pour les nouvelles cagnottes et nouveaux comptes</string>
+    <string name="overdraft_default_hint">Modifiable séparément pour chaque cagnotte et chaque compte.</string>
+    <string name="overdraft_apply_all">Appliquer à tous les existants</string>
+    <string name="overdraft_applied">Appliqué à toutes les cagnottes d\'épargne et tous les comptes</string>
+    <string name="overdraft_dialog_title">Pas assez d\'argent</string>
+    <string name="overdraft_dialog_line">%1$s : %2$s disponibles, ensuite %3$s.</string>
+    <string name="overdraft_dialog_blocked">Le découvert est interdit pour « %1$s ». Vous pouvez le modifier dans la cagnotte ou le compte.</string>
+    <string name="overdraft_dialog_confirm">Enregistrer quand même</string>
+    <string name="setup_welcome">Bienvenue dans EzPlanner</string>
+    <string name="setup_skip">Passer</string>
+    <string name="setup_next">Suivant</string>
+    <string name="setup_finish">C\'est parti</string>
+    <string name="setup_balance_title">Combien y a-t-il sur votre compte ?</string>
+    <string name="setup_balance_text">L\'application calcule à partir de ce montant. Vous pouvez le corriger à tout moment.</string>
+    <string name="setup_balance_field">Solde du compte (facultatif)</string>
+    <string name="setup_backup_hint">Vous avez déjà une sauvegarde ? Passez la configuration et restaurez-la dans les réglages.</string>
+    <string name="setup_salary_title">Recevez-vous de l\'argent régulièrement ?</string>
+    <string name="setup_salary_text">Salaire, retraite ou bourse : le montant est enregistré automatiquement chaque mois et l\'application prévoit votre solde de fin de mois. Laissez vide si cela ne convient pas.</string>
+    <string name="setup_salary_field">Montant par mois (facultatif)</string>
+    <string name="setup_salary_date">Prochain versement</string>
+    <string name="setup_salary_order">Salaire</string>
+    <string name="setup_budget_title">Combien voulez-vous dépenser au maximum par mois ?</string>
+    <string name="setup_budget_text">Pour les courses, les loisirs, etc. Le loyer et les autres charges fixes ne comptent pas. Laissez vide si vous ne voulez pas de budget.</string>
+    <string name="setup_overdraft_title">Que faire quand il n\'y a pas assez d\'argent ?</string>
+    <string name="setup_overdraft_text">S\'applique à votre compte et aux nouvelles cagnottes d\'épargne. Modifiable pour chacun ; la valeur par défaut se trouve dans les réglages des comptes.</string>
+    <string name="setup_tips_title">C\'est prêt ! Et maintenant ?</string>
+    <string name="setup_tips_text">C\'est tout ce qu\'il faut pour commencer.</string>
+    <string name="setup_tip_book">Le plus, en bas au milieu, sert à saisir dépenses et revenus.</string>
+    <string name="setup_tip_orders">Saisissez une seule fois le loyer, les abonnements et tout ce qui revient ; l\'application enregistre ensuite toute seule.</string>
+    <string name="setup_tip_pots">Mettez de l\'argent de côté pour vos projets depuis l\'aperçu, par exemple pour les vacances.</string>
+    <string name="setup_tip_analytics">Voyez ce qu\'il reste à la fin du mois et où va votre argent.</string>
     <!-- %s = nom du compte -->
     <string name="settings_account_remove_title">Retirer « %s » ?</string>
     <string name="settings_account_remove_text">Un compte sans opérations est supprimé. S\'il a déjà des opérations ou des ordres permanents, il est archivé : il n\'apparaît plus dans les choix, ses opérations sont conservées.</string>
@@ -626,4 +667,69 @@
     <string name="highlight_carry_text">Retirer de l\'argent d\'une cagnotte et ne le compter que le mois suivant.</string>
     <string name="highlight_budget_title">Budget par mois</string>
     <string name="highlight_budget_text">Une modification s\'applique à partir du mois choisi, les mois précédents gardent leur budget.</string>
+
+    <!-- Year in review (ui/screens/review) -->
+    <!-- %d = year -->
+    <string name="review_card_title">Votre rétrospective %d</string>
+    <string name="review_card_text">Touchez pour revoir votre année</string>
+    <!-- %s = year or period, e.g. "Nov. – Déc. 2026" -->
+    <string name="review_title">Mon année financière %s</string>
+    <string name="review_intro_lead">Votre année financière</string>
+    <string name="review_intro_full">Douze mois, toutes les opérations. Voyons où est passé l\'argent.</string>
+    <!-- %s = month name -->
+    <string name="review_intro_one">Premier mois avec l\'application : %s. Voici le bilan.</string>
+    <!-- %1$s = month name, %2$d = number of months (2 or more) -->
+    <string name="review_intro_part">Premier mois avec l\'application : %1$s. Voici vos %2$d premiers mois.</string>
+    <string name="review_intro_hint">Touchez pour continuer. Tout est calculé uniquement sur votre appareil.</string>
+    <string name="review_spent_lead">Vous avez dépensé</string>
+    <plurals name="review_spent_count">
+        <item quantity="one">En %d opération.</item>
+        <item quantity="many">En %d opérations.</item>
+        <item quantity="other">En %d opérations.</item>
+    </plurals>
+    <string name="review_spent_average">Soit %s par mois en moyenne.</string>
+    <!-- %1$d = percent, %2$d = year before -->
+    <string name="review_more">%1$d %% de plus par mois qu\'en %2$d.</string>
+    <string name="review_less">%1$d %% de moins par mois qu\'en %2$d.</string>
+    <string name="review_same">Autant par mois qu\'en %d.</string>
+    <string name="review_categories_lead">Votre premier poste de dépenses</string>
+    <string name="review_biggest_lead">Votre plus grosse dépense</string>
+    <!-- %1$s = title, %2$s = date -->
+    <string name="review_biggest_text">%1$s, le %2$s</string>
+    <string name="review_favorite_lead">Le plus souvent saisi</string>
+    <!-- %1$d = how often, %2$s = amount -->
+    <plurals name="review_favorite_text">
+        <item quantity="one">%1$d fois, %2$s au total</item>
+        <item quantity="many">%1$d fois, %2$s au total</item>
+        <item quantity="other">%1$d fois, %2$s au total</item>
+    </plurals>
+    <string name="review_month_lead">Mois le plus cher</string>
+    <string name="review_month_text">Avec %s de dépenses.</string>
+    <!-- %1$s = month name, %2$s = amount -->
+    <string name="review_month_cheapest">Le mois le plus économe : %1$s, avec %2$s.</string>
+    <string name="review_free_lead">Sans la moindre dépense</string>
+    <plurals name="review_free_days">
+        <item quantity="one">%d jour</item>
+        <item quantity="many">%d jours</item>
+        <item quantity="other">%d jours</item>
+    </plurals>
+    <!-- %d = number of days -->
+    <string name="review_free_text">Sur %d jours, hors ordres permanents.</string>
+    <string name="review_saved_lead">Vous avez épargné</string>
+    <string name="review_saved_percent">Soit %d %% de vos revenus.</string>
+    <string name="review_budget_lead">Budget mensuel respecté</string>
+    <!-- %1$d = months within the budget, %2$d = months with a budget -->
+    <string name="review_budget_kept">%1$d mois sur %2$d</string>
+    <string name="review_fact_rate">Taux d\'épargne</string>
+    <string name="review_fact_budget">Mois dans le budget</string>
+    <string name="review_fact_free">Jours sans dépense</string>
+    <string name="review_show_amounts">Afficher les montants sur l\'image</string>
+    <string name="review_share">Partager l\'image</string>
+    <!-- %1$d = number of months, then income, expenses, saved -->
+    <string name="analytics_year_average">Moyenne sur %1$d mois : %2$s de revenus, %3$s de dépenses, %4$s épargnés net</string>
+    <string name="highlight_year_title">Vue annuelle des flux d\'argent</string>
+    <string name="highlight_year_text">Ne compte que les mois où vous avez utilisé l\'application et affiche la moyenne par mois.</string>
+    <string name="highlight_move_title">D\'une cagnotte à l\'autre</string>
+    <string name="highlight_move_text">Déplacez de l\'argent directement vers une autre cagnotte d\'épargne, sans passer par le compte. Dans une opération d\'épargne ou dans le menu de la cagnotte.</string>
+    <string name="highlight_overdraft_text">Au choix pour chaque cagnotte d\'épargne et chaque compte : autoriser, demander ou interdire. Les existants restent sur « Autoriser ».</string>
 </resources>

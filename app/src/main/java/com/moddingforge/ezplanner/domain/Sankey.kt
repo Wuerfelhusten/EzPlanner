@@ -46,6 +46,8 @@ object SankeyBuilder {
         fx: Fx = Fx.current,
         /** First month of the period: only its carry-over comes from outside the period. Null = one month. */
         firstMonth: YearMonth? = null,
+        /** Most that can come from before the period, see [carryOverAvailable]. */
+        carryOverLimit: Long = Long.MAX_VALUE,
     ): SankeyData {
         val s = MonthSummaryCalculator.summarize(list, types, categories, fx)
         val nodes = mutableListOf<SankeyNode>()
@@ -61,7 +63,7 @@ object SankeyBuilder {
         val toPots = potNets.filter { it > 0 }.sum()
         val fromPots = -potNets.filter { it < 0 }.sum()
 
-        val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx)
+        val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx, carryOverLimit)
         val inflow = s.incomeRegular + s.incomeOther + fromPots + carryOver
         val outflow = s.expensesTotal + s.invested + toPots
         fun source(key: String, role: SankeyRole, value: Long) {

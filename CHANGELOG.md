@@ -3,6 +3,16 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.11.0
+
+- Auswertung: „Aus Töpfen geholt“ hat eine eigene Zeile mit Plus. „Gespart“ zeigt, was in dem Monat investiert oder in Töpfe gelegt wurde, und wird durch eine Entnahme nicht mehr kleiner. An „Übrig“ ändert sich nichts
+- Geldfluss, Ansicht „Jahr“: Zählt nur noch die Monate, in denen die App genutzt wurde, bis heute statt bis Dezember, und nennt den Zeitraum und den Durchschnitt pro Monat. Mit nur einem Monat entfällt die Ansicht
+- Letzte Monate: Leere Monate vor der ersten Buchung werden nicht mehr angezeigt
+- Von Topf zu Topf: Geld lässt sich direkt in einen anderen Spartopf umbuchen, beim Buchen unter „Sparen“ oder im Menü des Topfs. Das Konto, „Übrig“ und „Gespart“ bleiben dabei gleich
+- Überziehen: Pro Spartopf und Konto einstellbar, auch beim Anlegen – erlauben, nachfragen oder nicht erlauben. Den Standard für neue legst du unter Einstellungen → Konten fest. Bestehende Töpfe und Konten bleiben auf „Erlauben“, Daueraufträge werden immer gebucht
+- Einrichtung beim ersten Start: Kontostand und Währung, Gehalt, Monatsbudget und Überziehen in kurzen Schritten, dazu eine Seite, wie es weitergeht. Alles freiwillig und jederzeit überspringbar. Wer die App schon nutzt, sieht sie nicht
+- Behoben: „Aus Übertrag vom Vormonat bezahlen“ konnte „Übrig in diesem Monat“ schönen, wenn vom Vormonat gar nicht so viel Geld da war. Jetzt zählt höchstens das, was wirklich da ist
+
 ## 2.10.0
 
 - Buchen: Das Plus unten in der Mitte ersetzt den Reiter „Buchen“ und die Knöpfe über den Listen. Gedrückt halten erfasst direkt eine Ausgabe

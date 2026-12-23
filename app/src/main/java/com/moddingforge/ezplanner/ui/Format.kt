@@ -58,6 +58,7 @@ val TxKind.labelRes: Int
         TxKind.ADJUSTMENT -> R.string.kind_adjustment
         TxKind.POT_ADJUSTMENT -> R.string.kind_pot_adjustment
         TxKind.TRANSFER -> R.string.kind_transfer
+        TxKind.POT_TRANSFER -> R.string.kind_pot_transfer
     }
 
 @Composable
@@ -71,6 +72,7 @@ fun PotEntity?.actionLabelRes(kind: TxKind): Int {
         pot == null || pot.kind == PotKind.SAVINGS -> when (kind) {
             TxKind.TO_POT -> R.string.pot_action_deposit
             TxKind.FROM_POT -> R.string.pot_action_withdraw
+            TxKind.POT_TRANSFER -> R.string.pot_action_move
             else -> R.string.pot_action_correct_savings
         }
         pot.direction == DebtDirection.I_OWE -> when (kind) {

@@ -45,12 +45,16 @@ import com.moddingforge.ezplanner.ui.screens.orders.OrdersScreen
 import com.moddingforge.ezplanner.ui.screens.overview.OverviewScreen
 import com.moddingforge.ezplanner.ui.screens.pots.PotDetailScreen
 import com.moddingforge.ezplanner.ui.screens.pots.PotEditScreen
+import com.moddingforge.ezplanner.ui.screens.review.YearReviewScreen
 import com.moddingforge.ezplanner.ui.screens.settings.SettingsScreen
+import com.moddingforge.ezplanner.ui.screens.setup.SetupScreen
+import kotlinx.coroutines.launch
 import com.moddingforge.ezplanner.ui.screens.settings.ArrangeScreen
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,10 +96,25 @@ object Routes {
     const val SETTINGS = "settings"
     fun settings(section: String) = "settings/$section"
     const val ARRANGE = "arrange"
+    fun review(year: Int) = "review/$year"
+}
+
+/** The app, or the setup on the very first start. */
+@Composable
+fun EzApp() {
+    val repo = LocalRepository.current
+    // Outlives the setup screen, which disappears as soon as the first answer is stored.
+    val scope = rememberCoroutineScope()
+    val needsSetup by repo.needsSetup.collectAsStateWithLifecycle(null)
+    when (needsSetup) {
+        null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+        true -> SetupScreen { scope.launch { repo.finishSetup(it) } }
+        false -> MainApp()
+    }
 }
 
 @Composable
-fun EzApp() {
+private fun MainApp() {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -148,7 +168,7 @@ fun EzApp() {
         ) {
             composable(Tab.Overview.route) { OverviewScreen(nav) }
 
-            composable(Tab.Analytics.route) { AnalyticsScreen() }
+            composable(Tab.Analytics.route) { AnalyticsScreen(nav) }
             composable(Tab.History.route) { HistoryScreen(nav) }
             composable(Tab.Orders.route) { OrdersScreen(nav) }
 
@@ -198,6 +218,10 @@ fun EzApp() {
                 arguments = listOf(navArgument("section") { type = NavType.StringType }),
             ) { entry -> SettingsScreen(nav, entry.arguments?.getString("section")) }
             composable(Routes.ARRANGE) { ArrangeScreen(nav) }
+            composable(
+                "review/{year}",
+                arguments = listOf(navArgument("year") { type = NavType.IntType }),
+            ) { entry -> YearReviewScreen(nav, entry.arguments!!.getInt("year")) }
         }
     }
 }

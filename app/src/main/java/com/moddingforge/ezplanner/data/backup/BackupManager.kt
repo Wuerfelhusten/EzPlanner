@@ -12,6 +12,7 @@ import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.IncomeType
 import com.moddingforge.ezplanner.data.db.Interval
+import com.moddingforge.ezplanner.data.db.Overdraft
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
@@ -55,6 +56,8 @@ data class BackupFile(
     val monthlyBudgetCents: Long, val warnPercent: Int, val baseCurrency: String = "EUR",
     /** Month ("2026-12") -> budget from then on. Missing in backups before 2.9.1. */
     val budgetChanges: Map<String, Long> = emptyMap(),
+    /** Missing in backups before 2.11.0. */
+    val overdraft: String = Overdraft.ASK.name,
 )
 
 @Serializable data class BExpenseType(
@@ -65,6 +68,7 @@ data class BackupFile(
 
 @Serializable data class BAccount(
     val id: Long, val name: String, val sortOrder: Int = 0, val archived: Boolean = false, val currency: String = "EUR",
+    val overdraft: String = Overdraft.ALLOW.name,
 )
 
 @Serializable data class BCategory(val id: Long, val name: String, val color: Long, val sortOrder: Int)
@@ -73,6 +77,7 @@ data class BackupFile(
     val id: Long, val name: String, val kind: String, val person: String? = null, val direction: String? = null,
     val targetCents: Long? = null, val note: String = "", val archived: Boolean = false,
     val sortOrder: Int = 0, val archiveOnGoal: Boolean = false, val system: String? = null,
+    val overdraft: String = Overdraft.ALLOW.name,
 )
 
 @Serializable data class BStandingOrder(
@@ -88,7 +93,7 @@ data class BackupFile(
     val expenseTypeId: Long? = null, val categoryId: Long? = null, val incomeType: String? = null,
     val potId: Long? = null, val standingOrderId: Long? = null, val dueDate: String? = null,
     val accountId: Long = DefaultData.MAIN_ACCOUNT, val toAccountId: Long? = null, val autoKey: String? = null,
-    val toAmountCents: Long? = null, val carryOver: Boolean = false,
+    val toAmountCents: Long? = null, val carryOver: Boolean = false, val toPotId: Long? = null,
 )
 
 /**
@@ -111,17 +116,19 @@ object BackupManager {
     fun toJson(s: Snapshot, now: LocalDate = LocalDate.now()): String = json.encodeToString(
         BackupFile.serializer(),
         BackupFile(
+            // Transfers between pots are unknown to apps before 2.11.0: they should ask for an update.
+            version = if (s.transactions.any { it.kind == TxKind.POT_TRANSFER }) 2 else 1,
             createdAt = now.toString(),
             settings = BSettings(
                 s.settings.budget.base, s.settings.warnPercent, s.settings.baseCurrency,
-                s.settings.budget.changes.mapKeys { it.key.toString() },
+                s.settings.budget.changes.mapKeys { it.key.toString() }, s.settings.overdraft.name,
             ),
             expenseTypes = s.expenseTypes.map { BExpenseType(it.id, it.name, it.countsTowardBudget, it.sortOrder, it.builtin, it.countsAsSaving) },
             categories = s.categories.map { BCategory(it.id, it.name, it.color, it.sortOrder) },
             pots = s.pots.map {
                 BPot(
                     it.id, it.name, it.kind.name, it.person, it.direction?.name, it.targetCents, it.note, it.archived,
-                    it.sortOrder, it.archiveOnGoal, it.system,
+                    it.sortOrder, it.archiveOnGoal, it.system, it.overdraft.name,
                 )
             },
             standingOrders = s.standingOrders.map {
@@ -135,10 +142,10 @@ object BackupManager {
                 BTransaction(
                     it.id, it.date.toString(), it.amountCents, it.kind.name, it.title, it.note, it.expenseTypeId,
                     it.categoryId, it.incomeType?.name, it.potId, it.standingOrderId, it.dueDate?.toString(),
-                    it.accountId, it.toAccountId, it.autoKey, it.toAmountCents, it.carryOver,
+                    it.accountId, it.toAccountId, it.autoKey, it.toAmountCents, it.carryOver, it.toPotId,
                 )
             },
-            accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived, it.currency) },
+            accounts = s.accounts.map { BAccount(it.id, it.name, it.sortOrder, it.archived, it.currency, it.overdraft.name) },
         ),
     )
 
@@ -150,7 +157,7 @@ object BackupManager {
             throw BackupException(R.string.settings_backup_error_invalid, cause = e)
         }
         if (file.format != BackupFile.FORMAT) throw BackupException(R.string.settings_backup_error_foreign)
-        if (file.version > 1) throw BackupException(R.string.settings_backup_error_newer)
+        if (file.version > 2) throw BackupException(R.string.settings_backup_error_newer)
         return try {
             Snapshot(
                 expenseTypes = file.expenseTypes.map {
@@ -163,6 +170,7 @@ object BackupManager {
                     PotEntity(
                         it.id, it.name, PotKind.valueOf(it.kind), it.person, it.direction?.let(DebtDirection::valueOf),
                         it.targetCents, it.note, it.archived, it.sortOrder, it.archiveOnGoal, it.system,
+                        Overdraft.valueOf(it.overdraft),
                     )
                 },
                 standingOrders = file.standingOrders.map {
@@ -178,15 +186,16 @@ object BackupManager {
                         it.id, LocalDate.parse(it.date), it.amountCents, TxKind.valueOf(it.kind), it.title, it.note,
                         it.expenseTypeId, it.categoryId, it.incomeType?.let(IncomeType::valueOf), it.potId,
                         it.standingOrderId, it.dueDate?.let(LocalDate::parse), it.accountId, it.toAccountId, it.autoKey,
-                        it.toAmountCents, it.carryOver,
+                        it.toAmountCents, it.carryOver, it.toPotId,
                     )
                 },
                 settings = Settings(
                     BudgetPlan(file.settings.monthlyBudgetCents, file.settings.budgetChanges.mapKeys { YearMonth.parse(it.key) }),
                     file.settings.warnPercent,
                     baseCurrency = file.settings.baseCurrency,
+                    overdraft = Overdraft.valueOf(file.settings.overdraft),
                 ),
-                accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived, it.currency) }
+                accounts = file.accounts.map { AccountEntity(it.id, it.name, it.sortOrder, it.archived, it.currency, Overdraft.valueOf(it.overdraft)) }
                     .ifEmpty { listOf(DefaultData.mainAccount) },
             )
         } catch (e: Exception) {
@@ -232,7 +241,7 @@ object BackupManager {
                 name(tx.expenseTypeId?.let(types::get)?.name).orEmpty(),
                 name(tx.categoryId?.let(categories::get)?.name).orEmpty(),
                 when (tx.incomeType) { IncomeType.REGULAR -> regular; IncomeType.OTHER -> other; null -> "" },
-                name(tx.potId?.let(pots::get)?.name).orEmpty(),
+                listOfNotNull(tx.potId, tx.toPotId).mapNotNull { name(pots[it]?.name) }.joinToString(" → "),
                 if (tx.standingOrderId != null) yes else "",
                 tx.note,
             )

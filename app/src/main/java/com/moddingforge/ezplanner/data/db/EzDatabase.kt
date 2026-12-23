@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AccountEntity::class,
         ExchangeRateEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -35,7 +35,7 @@ abstract class EzDatabase : RoomDatabase() {
         fun create(context: Context): EzDatabase =
             Room.databaseBuilder(context, EzDatabase::class.java, "ezplanner.db")
                 .addCallback(SeedCallback)
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)
                 .build()
     }
 }
@@ -96,6 +96,15 @@ private object Migration4To5 : Migration(4, 5) {
 private object Migration5To6 : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE transactions ADD COLUMN carryOver INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** 2.11.0: transfers between pots, overdrawing per pot and account (existing ones keep allowing it). */
+private object Migration6To7 : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN toPotId INTEGER")
+        db.execSQL("ALTER TABLE pots ADD COLUMN overdraft TEXT NOT NULL DEFAULT 'ALLOW'")
+        db.execSQL("ALTER TABLE accounts ADD COLUMN overdraft TEXT NOT NULL DEFAULT 'ALLOW'")
     }
 }
 

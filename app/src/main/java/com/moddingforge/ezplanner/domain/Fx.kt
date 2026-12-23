@@ -66,7 +66,7 @@ class Fx(
 
     /** Amount of a booking in the base currency, at the rate of its booking day. Pot corrections are already in it. */
     fun toBase(tx: TransactionEntity): Long =
-        if (single || tx.kind == TxKind.POT_ADJUSTMENT) tx.amountCents
+        if (single || tx.kind.potsOnly) tx.amountCents
         else convert(tx.amountCents, currencyOf(tx.accountId), base, tx.date)
 
     /** TRANSFER: amount credited to the target account, in its currency. */

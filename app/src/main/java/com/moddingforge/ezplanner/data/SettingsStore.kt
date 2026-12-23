@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.moddingforge.ezplanner.R
+import com.moddingforge.ezplanner.data.db.Overdraft
 import com.moddingforge.ezplanner.domain.BudgetPlan
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -51,6 +52,12 @@ data class Settings(
     val baseCurrency: String = "EUR",
     /** Orders screen: spread yearly etc. orders over the months instead of showing the real month. */
     val ordersAveraged: Boolean = false,
+    /** Year whose review was closed on the overview. */
+    val reviewDismissed: Int = 0,
+    /** Preselected for new savings pots and accounts. */
+    val overdraft: Overdraft = Overdraft.ASK,
+    /** The setup on the first start was finished or skipped. */
+    val setupDone: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -73,6 +80,9 @@ class SettingsStore(private val context: Context) {
     private val numberKey = stringPreferencesKey("number_locale")
     private val baseCurrencyKey = stringPreferencesKey("base_currency")
     private val ordersAveragedKey = booleanPreferencesKey("orders_averaged")
+    private val reviewDismissedKey = intPreferencesKey("review_dismissed")
+    private val overdraftKey = stringPreferencesKey("overdraft")
+    private val setupDoneKey = booleanPreferencesKey("setup_done")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         val order = p[orderKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }.orEmpty()
@@ -94,6 +104,9 @@ class SettingsStore(private val context: Context) {
             numberLocale = p[numberKey] ?: "",
             baseCurrency = p[baseCurrencyKey] ?: "EUR",
             ordersAveraged = p[ordersAveragedKey] ?: false,
+            reviewDismissed = p[reviewDismissedKey] ?: 0,
+            overdraft = Overdraft.entries.firstOrNull { it.name == p[overdraftKey] } ?: Overdraft.ASK,
+            setupDone = p[setupDoneKey] ?: false,
         )
     }
 
@@ -139,6 +152,18 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[ordersAveragedKey] = on }
     }
 
+    suspend fun setReviewDismissed(year: Int) {
+        context.dataStore.edit { it[reviewDismissedKey] = year }
+    }
+
+    suspend fun setSetupDone() {
+        context.dataStore.edit { it[setupDoneKey] = true }
+    }
+
+    suspend fun setOverdraft(value: Overdraft) {
+        context.dataStore.edit { it[overdraftKey] = value.name }
+    }
+
     suspend fun setBaseCurrency(code: String) {
         context.dataStore.edit { it[baseCurrencyKey] = code }
     }
@@ -158,6 +183,7 @@ class SettingsStore(private val context: Context) {
             it[warnKey] = settings.warnPercent
             // Amounts in the backup are in its base currency.
             it[baseCurrencyKey] = settings.baseCurrency
+            it[overdraftKey] = settings.overdraft.name
         }
     }
 }

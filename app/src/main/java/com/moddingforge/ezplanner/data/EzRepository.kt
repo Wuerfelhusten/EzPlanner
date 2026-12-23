@@ -7,7 +7,10 @@ import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.EzDatabase
+import com.moddingforge.ezplanner.data.db.IncomeType
+import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.PotEntity
+import com.moddingforge.ezplanner.data.db.Overdraft
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
@@ -18,6 +21,8 @@ import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.RateTable
 import com.moddingforge.ezplanner.domain.Ledger
+import com.moddingforge.ezplanner.domain.OverdraftCheck
+import com.moddingforge.ezplanner.domain.Shortfall
 import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.domain.toTransaction
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +87,10 @@ class EzRepository(
     suspend fun saveTransaction(tx: TransactionEntity) {
         if (tx.id == 0L) txDao.insert(tx) else txDao.update(tx)
     }
+
+    /** What saving [tx] would overdraw, see [OverdraftCheck]. */
+    suspend fun shortfalls(tx: TransactionEntity): List<Shortfall> =
+        OverdraftCheck.of(tx, txDao.getAll(), potDao.getAll(), accountDao.getAll(), LocalDate.now(), currentFx())
 
     suspend fun deleteTransaction(tx: TransactionEntity) = txDao.delete(tx)
 
@@ -280,7 +289,10 @@ class EzRepository(
     }
 
     /** Deletes the pot together with all its bookings and standing orders. */
-    suspend fun deletePot(pot: PotEntity) = potDao.delete(pot)
+    suspend fun deletePot(pot: PotEntity) = db.withTransaction {
+        Ledger.detachTransfers(txDao.getAll(), pot).forEach { txDao.update(it) }
+        potDao.delete(pot)
+    }
 
     /** Archives savings pots that reached their goal and have [PotEntity.archiveOnGoal] switched on. */
     suspend fun archiveReachedGoals(balances: Map<Long, Long>) {
@@ -394,6 +406,41 @@ class EzRepository(
     suspend fun setWarnPercent(percent: Int) = settingsStore.setWarnPercent(percent)
 
     suspend fun setOrdersAveraged(on: Boolean) = settingsStore.setOrdersAveraged(on)
+    suspend fun setReviewDismissed(year: Int) = settingsStore.setReviewDismissed(year)
+
+    suspend fun setOverdraft(value: Overdraft) = settingsStore.setOverdraft(value)
+
+    /** First start: nothing entered yet and the setup neither finished nor skipped. */
+    val needsSetup: Flow<Boolean> = combine(settings, transactions, pots, standingOrders) { s, tx, pots, orders ->
+        !s.setupDone && tx.isEmpty() && pots.isEmpty() && orders.isEmpty()
+    }.distinctUntilChanged()
+
+    /** Stores what was entered in the setup; null = skipped, everything stays at its default. */
+    suspend fun finishSetup(choices: SetupChoices?) {
+        if (choices != null) {
+            // The currency first: the empty main account takes it over, and the amounts are in it.
+            setBaseCurrency(choices.currency)
+            setOverdraft(choices.overdraft)
+            setOverdraftForAll(choices.overdraft)
+            if (choices.monthlyBudget > 0) setBudget(YearMonth.now(), choices.monthlyBudget)
+            setAccountBalance(choices.balance, LocalDate.now())
+            if (choices.salary > 0) {
+                saveStandingOrder(
+                    StandingOrderEntity(
+                        title = choices.salaryTitle, amountCents = choices.salary, kind = TxKind.INCOME, interval = Interval.MONTHLY,
+                        startDate = choices.nextPayday(LocalDate.now()), nextIndex = 0, incomeType = IncomeType.REGULAR,
+                    ),
+                )
+            }
+        }
+        settingsStore.setSetupDone()
+    }
+
+    /** Sets every account and savings pot to [value]. */
+    suspend fun setOverdraftForAll(value: Overdraft) = db.withTransaction {
+        accountDao.getAll().forEach { accountDao.upsert(it.copy(overdraft = value)) }
+        potDao.getAll().filter { it.kind == PotKind.SAVINGS }.forEach { potDao.upsert(it.copy(overdraft = value)) }
+    }
 
     /**
      * New main currency. Nothing is converted: budget and pot corrections keep their numbers.
@@ -441,6 +488,22 @@ class EzRepository(
         }
         settingsStore.replace(snapshot.settings)
     }
+}
+
+/** Answers of the setup on the first start; amounts in [currency]. */
+data class SetupChoices(
+    val currency: String,
+    val balance: Long,
+    /** Monthly, 0 = none. */
+    val salary: Long,
+    val salaryTitle: String,
+    val payday: LocalDate,
+    val monthlyBudget: Long,
+    val overdraft: Overdraft,
+) {
+    /** First payday still to come: an earlier one is already in the balance and must not be booked on top. */
+    fun nextPayday(today: LocalDate): LocalDate =
+        generateSequence(0L) { it + 1 }.map { payday.plusMonths(it) }.first { it > today }
 }
 
 data class Snapshot(

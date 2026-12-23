@@ -47,6 +47,7 @@ import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Money
+import com.moddingforge.ezplanner.domain.Shortfall
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.actionLabelRes
@@ -55,6 +56,7 @@ import com.moddingforge.ezplanner.ui.components.BottomActionButton
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.DateField
 import com.moddingforge.ezplanner.ui.components.MoneyField
+import com.moddingforge.ezplanner.ui.components.OverdraftDialog
 import com.moddingforge.ezplanner.ui.formatDate
 import com.moddingforge.ezplanner.ui.i18n.Builtins
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
@@ -105,6 +107,8 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val allPots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val allAccounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
     var confirmDelete by remember { mutableStateOf(false) }
+    // Waiting for an answer: the booking and what it would overdraw.
+    var overdraw by remember { mutableStateOf<Pair<TransactionEntity, List<Shortfall>>?>(null) }
     var orderTitle by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(id) {
@@ -121,7 +125,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.title = tx.title
             form.amount = Money.toInput(
                 tx.amountCents,
-                if (tx.kind == TxKind.POT_ADJUSTMENT) Fx.current.base else Fx.current.currencyOf(tx.accountId),
+                if (tx.kind.potsOnly) Fx.current.base else Fx.current.currencyOf(tx.accountId),
             )
             form.received = tx.toAmountCents?.let { Money.toInput(it, Fx.current.currencyOf(tx.toAccountId)) }.orEmpty()
             form.date = tx.date
@@ -129,7 +133,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.carryOver = tx.carryOver
             form.cls = Classification.of(
                 tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId,
-                accountId = tx.accountId, toAccountId = tx.toAccountId,
+                accountId = tx.accountId, toAccountId = tx.toAccountId, toPotId = tx.toPotId,
             )
         } else {
             form.cls = Classification.of(initialKind, null, null, null, initialPotId)
@@ -154,14 +158,15 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val kind = if (isAdjustment) TxKind.ADJUSTMENT else form.cls.kind
     val signedAllowed = kind == TxKind.ADJUSTMENT || kind == TxKind.POT_ADJUSTMENT
     // The budget-debt pot is kept by the app itself and is not offered here.
-    val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId) }
+    val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId || it.id == form.cls.toPotId) }
     val selectedPot = pots.firstOrNull { it.id == form.cls.potId }
     val accounts = allAccounts.filter { !it.archived || it.id == form.cls.accountId || it.id == form.cls.toAccountId }
     fun accountName(id: Long?) = allAccounts.firstOrNull { it.id == id }?.name?.let { Builtins.localize(context, it) }.orEmpty()
+    fun potName(id: Long?) = allPots.firstOrNull { it.id == id }?.name?.let { Builtins.localize(context, it) }.orEmpty()
     val fx = Fx.current
     // Amounts are entered in the currency of the account; pot corrections in the main currency.
     val currency = when {
-        kind == TxKind.POT_ADJUSTMENT -> fx.base
+        kind.potsOnly -> fx.base
         isAdjustment -> fx.currencyOf(existing?.accountId)
         else -> fx.currencyOf(form.cls.accountId)
     }
@@ -171,6 +176,11 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         isAdjustment -> stringResource(R.string.kind_adjustment)
         existing != null -> stringResource(R.string.booking_edit_title)
         else -> stringResource(R.string.booking_new_title)
+    }
+
+    suspend fun book(tx: TransactionEntity) {
+        repo.saveTransaction(tx)
+        nav.popBackStack()
     }
 
     fun save() {
@@ -192,9 +202,10 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             TxKind.INCOME -> context.getString(R.string.kind_income)
             TxKind.ADJUSTMENT -> context.getString(R.string.builtin_title_adjustment)
             TxKind.TRANSFER -> context.getString(R.string.booking_default_title_transfer, accountName(cls.accountId), accountName(cls.toAccountId))
+            TxKind.POT_TRANSFER -> context.getString(R.string.booking_default_title_transfer, potName(cls.potId), potName(cls.toPotId))
             else -> context.getString(
                 R.string.booking_default_title_pot,
-                selectedPot?.name?.let { Builtins.localize(context, it) }.orEmpty(),
+                potName(cls.potId),
                 context.getString(selectedPot.actionLabelRes(kind)),
             )
         }
@@ -212,11 +223,12 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             accountId = if (isAdjustment) base.accountId else cls.accountId,
             toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
             toAmountCents = if (kind == TxKind.TRANSFER) received else null,
+            toPotId = if (kind == TxKind.POT_TRANSFER) cls.toPotId else null,
             carryOver = form.carryOver && kind in listOf(TxKind.EXPENSE, TxKind.TO_POT, TxKind.FROM_POT),
         )
         scope.launch {
-            repo.saveTransaction(tx)
-            nav.popBackStack()
+            val short = repo.shortfalls(tx)
+            if (short.isEmpty()) book(tx) else overdraw = tx to short
         }
     }
 
@@ -281,7 +293,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     categories = categories,
                     pots = pots,
                     accounts = accounts,
-                    allowPotAdjustment = true,
+                    allowPotsOnly = true,
                     showError = form.showErrors,
                     onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
                     belowKind = amountFields,
@@ -331,6 +343,10 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             )
 
         }
+    }
+
+    overdraw?.let { (tx, short) ->
+        OverdraftDialog(short, onConfirm = { scope.launch { book(tx) } }, onDismiss = { overdraw = null })
     }
 
     if (confirmDelete && existing != null) {

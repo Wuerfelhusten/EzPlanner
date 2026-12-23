@@ -28,6 +28,10 @@ data class Highlight(
  */
 object Highlights {
     val all = listOf(
+
+        Highlight("2.11.0", HighlightKind.NEW, R.string.highlight_year_title, R.string.highlight_year_text, Routes.ANALYTICS),
+        Highlight("2.11.0", HighlightKind.NEW, R.string.highlight_move_title, R.string.highlight_move_text),
+        Highlight("2.11.0", HighlightKind.NEW, R.string.overdraft_title, R.string.highlight_overdraft_text, Routes.settings("accounts")),
         Highlight("2.10.0", HighlightKind.MOVED, R.string.highlight_book_title, R.string.highlight_book_text),
         Highlight("2.10.0", HighlightKind.MOVED, R.string.highlight_settings_title, R.string.highlight_settings_text, Routes.SETTINGS),
         Highlight("2.10.0", HighlightKind.MOVED, R.string.highlight_form_title, R.string.highlight_form_text),

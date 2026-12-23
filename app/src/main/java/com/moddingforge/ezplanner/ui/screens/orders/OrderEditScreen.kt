@@ -230,7 +230,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 categories = categories,
                 pots = pots,
                 accounts = accounts,
-                allowPotAdjustment = false,
+                allowPotsOnly = false,
                 showError = form.showErrors,
                 onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
             )

@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.domain.BalanceCarry
+import com.moddingforge.ezplanner.domain.carryOverAvailable
 import com.moddingforge.ezplanner.domain.BudgetState
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
@@ -52,7 +53,13 @@ import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.MonthSummaryCalculator
 import com.moddingforge.ezplanner.domain.SankeyBuilder
 import com.moddingforge.ezplanner.domain.Schedule
+import androidx.navigation.NavController
+import com.moddingforge.ezplanner.domain.YearPeriod
+import com.moddingforge.ezplanner.domain.YearReview
 import com.moddingforge.ezplanner.domain.countedMonth
+import com.moddingforge.ezplanner.ui.Routes
+import com.moddingforge.ezplanner.ui.screens.review.YearReviewCard
+import com.moddingforge.ezplanner.ui.screens.review.periodLabel
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.AmountRow
 import com.moddingforge.ezplanner.ui.components.BarGroup
@@ -78,7 +85,7 @@ import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalyticsScreen() {
+fun AnalyticsScreen(nav: NavController) {
     val repo = LocalRepository.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -111,15 +118,28 @@ fun AnalyticsScreen() {
     }
     val plannedInMonth = planned.filter { YearMonth.from(it.date) == month }
     val history = remember(all, types, categories, month) {
-        (5 downTo 0).map { back ->
+        // Months before the first booking would only be empty bars.
+        val first = YearPeriod.firstUse(all)
+        (5 downTo 0).filter { back -> back == 0 || (first != null && month.minusMonths(back.toLong()) >= first) }.map { back ->
             val m = month.minusMonths(back.toLong())
             val s = MonthSummaryCalculator.calculate(m, all, types, categories)
             BarGroup(m.shortMonthName(), s.incomeTotal, s.expensesTotal, highlighted = back == 0)
         }
     }
-    val sankey = remember(all, types, categories, month, sankeyYear, sankeyByCategory) {
-        val list = if (sankeyYear) all.filter { it.countedMonth.year == month.year } else all.filter { it.countedMonth == month }
-        SankeyBuilder.build(list, types, categories, sankeyByCategory, firstMonth = if (sankeyYear) YearMonth.of(month.year, 1) else month)
+    // The year covers the months the app was used in, up to now (or the chosen month): not the empty ones
+    // before, and not coming ones, where only standing orders are known and everything else would be missing.
+    val yearPeriod = remember(all, month) { YearPeriod.of(month.year, all, until = maxOf(month, YearMonth.now()))?.takeIf { it.months > 1 } }
+    val shownYear = yearPeriod.takeIf { sankeyYear }
+    val flows = remember(all, month, shownYear) {
+        all.filter { if (shownYear != null) it.countedMonth in shownYear else it.countedMonth == month }
+    }
+    val sankey = remember(flows, types, categories, sankeyByCategory) {
+        val first = shownYear?.first ?: month
+        SankeyBuilder.build(flows, types, categories, sankeyByCategory, firstMonth = first, carryOverLimit = carryOverAvailable(first, all))
+    }
+    val reviewYear = minOf(month.year, YearReview.latestYear(LocalDate.now()))
+    val hasReview = remember(transactions, types, reviewYear, settings.budget) {
+        YearReview.of(reviewYear, transactions, types, emptyList(), settings.budget) != null
     }
     val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent)
     val money = Ez.money
@@ -160,16 +180,20 @@ fun AnalyticsScreen() {
                             AmountRow(stringResource(R.string.analytics_of_which, t.type?.name?.let { localized(it) } ?: stringResource(R.string.analytics_no_type_lower)), t.cents, indent = true)
                         }
                     }
-                    ExpandableAmountRow(stringResource(R.string.analytics_saved), -summary.savedNet, money.transfer, signed = true) {
+                    ExpandableAmountRow(stringResource(R.string.analytics_saved), -summary.setAside, money.transfer, signed = true) {
                         summary.investedByType.forEach { t -> AmountRow(localized(t.type?.name.orEmpty()), t.cents, indent = true) }
                         AmountRow(stringResource(R.string.analytics_to_pots), summary.toPots, indent = true)
-                        AmountRow(stringResource(R.string.analytics_from_pots), summary.fromPots, indent = true)
+
                         Text(
                             stringResource(R.string.analytics_saving_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 14.dp, top = 4.dp),
                         )
+                    }
+                    // Its own line with a plus: inside "Gespart" it looked as if the pots were deducted.
+                    if (summary.fromPots != 0L) {
+                        AmountRow(stringResource(R.string.analytics_from_pots), summary.fromPots, Modifier.padding(start = 26.dp), signed = true)
                     }
                     if (summary.fromCarryOver != 0L) {
                         AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, Modifier.padding(start = 26.dp), signed = true)
@@ -217,7 +241,12 @@ fun AnalyticsScreen() {
                     }
                 }
             } else {
-                val periodLabel = if (sankeyYear) "${month.year}" else month.label()
+                if (hasReview) YearReviewCard(reviewYear, onOpen = { nav.navigate(Routes.review(reviewYear)) })
+                val periodLabel = when {
+                    shownYear == null -> month.label()
+                    shownYear.isFullYear -> "${month.year}"
+                    else -> periodLabel(shownYear)
+                }
                 SectionCard(
                     title = stringResource(R.string.analytics_money_flow_title, periodLabel),
                     trailing = {
@@ -233,10 +262,25 @@ fun AnalyticsScreen() {
                     },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !sankeyYear, onClick = { sankeyYear = false }, label = { Text(stringResource(R.string.analytics_period_month)) })
-                        FilterChip(selected = sankeyYear, onClick = { sankeyYear = true }, label = { Text(stringResource(R.string.analytics_period_year)) })
-                        HSpace(4)
+                        // With a single month in it, the year would show the same as the month.
+                        if (yearPeriod != null) {
+                            FilterChip(selected = !sankeyYear, onClick = { sankeyYear = false }, label = { Text(stringResource(R.string.analytics_period_month)) })
+                            FilterChip(selected = sankeyYear, onClick = { sankeyYear = true }, label = { Text(stringResource(R.string.analytics_period_year)) })
+                            HSpace(4)
+                        }
                         FilterChip(selected = sankeyByCategory, onClick = { sankeyByCategory = !sankeyByCategory }, label = { Text(stringResource(R.string.analytics_categories)) })
+                    }
+                    if (shownYear != null) {
+                        val s = remember(flows, types) { MonthSummaryCalculator.summarize(flows, types, emptyList()) }
+                        val n = shownYear.months
+                        Text(
+                            stringResource(
+                                R.string.analytics_year_average, n,
+                                Money.format(s.incomeTotal / n), Money.format(s.expensesTotal / n), Money.format(s.savedNet / n),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     if (sankey.isEmpty) {
                         EmptyHint(stringResource(R.string.analytics_no_bookings_period))

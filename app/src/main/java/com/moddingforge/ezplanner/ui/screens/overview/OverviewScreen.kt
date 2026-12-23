@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -31,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.moddingforge.ezplanner.R
@@ -54,6 +57,9 @@ import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.MonthSummaryCalculator
 import com.moddingforge.ezplanner.domain.Schedule
+import com.moddingforge.ezplanner.domain.YearReview
+import com.moddingforge.ezplanner.ui.screens.review.YearReviewCard
+import kotlinx.coroutines.launch
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.components.AmountRow
@@ -82,7 +88,19 @@ fun OverviewScreen(nav: NavController) {
     val settings by repo.settings.collectAsStateWithLifecycle(Settings())
     val orders by repo.standingOrders.collectAsStateWithLifecycle(emptyList())
 
-    val month = YearMonth.now()
+    // Read again on every return to the app: it may have stayed open over midnight or New Year.
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now()
+        onPauseOrDispose {}
+    }
+    val month = YearMonth.from(today)
+    val scope = rememberCoroutineScope()
+    val reviewYear = YearReview.latestYear(today)
+    val showReview = remember(transactions, types, settings, today) {
+        today.monthValue == 1 && settings.reviewDismissed < reviewYear &&
+            YearReview.of(reviewYear, transactions, types, emptyList(), settings.budget) != null
+    }
     // Expected balance at the end of the month: future-dated bookings + standing orders not yet booked.
     val projected = remember(transactions, orders, month) {
         val end = month.atEndOfMonth()
@@ -126,8 +144,17 @@ fun OverviewScreen(nav: NavController) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            blocks.forEach { block ->
-                item(key = block.name) {
+            itemsIndexed(blocks.ifEmpty { listOf(null) }, key = { i, block -> if (i == 0) "top" else block?.name.orEmpty() }) { i, block ->
+                // The review card appears once the bookings are loaded. As part of the first item it cannot be
+                // pushed out of view: the list keeps its first item in place.
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (i == 0 && showReview) {
+                        YearReviewCard(
+                            reviewYear,
+                            onOpen = { nav.navigate(Routes.review(reviewYear)) },
+                            onDismiss = { scope.launch { repo.setReviewDismissed(reviewYear) } },
+                        )
+                    }
                     when (block) {
                         OverviewBlock.ACCOUNTS -> AccountsCard(
                             accounts = accounts,
@@ -154,6 +181,7 @@ fun OverviewScreen(nav: NavController) {
                             onAdd = { nav.navigate(Routes.newPot(PotKind.DEBT)) },
                             onOpen = { nav.navigate(Routes.pot(it.id)) },
                         )
+                        null -> Unit
                     }
                 }
             }

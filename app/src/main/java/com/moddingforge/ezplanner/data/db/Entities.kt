@@ -27,7 +27,15 @@ enum class TxKind {
     POT_ADJUSTMENT,
     /** Between two own accounts (accountId -> toAccountId). Neither income nor expense. */
     TRANSFER,
+    /** Between two savings pots (potId -> toPotId). The accounts are not touched. */
+    POT_TRANSFER;
+
+    /** Only changes pots; the amount is in the base currency, whatever the account. */
+    val potsOnly: Boolean get() = this == POT_ADJUSTMENT || this == POT_TRANSFER
 }
+
+/** What happens when a booking by hand would take a savings pot or an account below zero. */
+enum class Overdraft { ALLOW, ASK, BLOCK }
 
 enum class IncomeType { REGULAR, OTHER }
 
@@ -58,6 +66,7 @@ data class AccountEntity(
     val archived: Boolean = false,
     /** ISO 4217 code. All amounts booked on this account are in this currency. */
     @ColumnInfo(defaultValue = "EUR") val currency: String = "EUR",
+    @ColumnInfo(defaultValue = "ALLOW") val overdraft: Overdraft = Overdraft.ALLOW,
 )
 
 /** ECB reference rate: [perEur] units of [currency] for 1 EUR on [date]. */
@@ -108,6 +117,8 @@ data class PotEntity(
     @ColumnInfo(defaultValue = "0") val archiveOnGoal: Boolean = false,
     /** Pot managed by the app itself, e.g. [DefaultData.SYSTEM_BUDGET_DEBT]. */
     val system: String? = null,
+    /** Savings pots only. */
+    @ColumnInfo(defaultValue = "ALLOW") val overdraft: Overdraft = Overdraft.ALLOW,
 )
 
 @Entity(
@@ -190,4 +201,6 @@ data class TransactionEntity(
      * EXPENSE, TO_POT: paid from what was carried over, not from this month's money.
      */
     @ColumnInfo(defaultValue = "0") val carryOver: Boolean = false,
+    /** POT_TRANSFER only: target pot. */
+    val toPotId: Long? = null,
 )

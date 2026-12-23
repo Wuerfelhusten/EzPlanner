@@ -88,6 +88,38 @@ class BudgetPlanTest {
         assertEquals(listOf(51500L, 0L), left(listOf(saving(take, "2026-12-20", false), saving(TxKind.TO_POT, "2027-01-05", true))))
     }
 
+    /** Reported by a user: 515 taken out of a pot, 1000 invested, 1599.23 put into pots. */
+    @Test
+    fun `what was put aside does not shrink when money is taken out of a pot`() {
+        fun tx(kind: TxKind, cents: Long) = saving(kind, "2026-12-05", false).copy(amountCents = cents)
+        val base = listOf(tx(TxKind.INCOME, 256226), tx(TxKind.EXPENSE, 100000), tx(TxKind.TO_POT, 159923))
+        fun sums(l: List<TransactionEntity>) = MonthSummaryCalculator.calculate(dec, l, DefaultData.expenseTypes, emptyList())
+            .let { listOf(it.setAside, it.fromPots, it.net) }
+        assertEquals(listOf(259923L, 0L, -3697L), sums(base))
+        assertEquals(listOf(259923L, 51500L, 47803L), sums(base + tx(TxKind.FROM_POT, 51500)))
+        assertEquals(sums(base), sums(base + tx(TxKind.FROM_POT, 51500).copy(carryOver = true)))
+    }
+
+    @Test
+    fun `no more is paid from the carry-over than there is`() {
+        val invest = saving(TxKind.EXPENSE, "2027-01-05", true)
+        fun income(cents: Long, date: String) = TransactionEntity(date = LocalDate.parse(date), amountCents = cents, kind = TxKind.INCOME, title = "")
+        // Nothing, or only a part, left from December: the rest is January's money.
+        assertEquals(listOf(0L, -51500L), left(listOf(invest)))
+        assertEquals(listOf(20000L, -31500L), left(listOf(income(20000, "2026-12-01"), invest)))
+        // The same carry-over cannot be used twice.
+        assertEquals(listOf(60000L, -43000L), left(listOf(income(60000, "2026-12-01"), invest, invest)))
+        // An overdrawn December leaves nothing.
+        assertEquals(listOf(-51500L, -51500L), left(listOf(saving(TxKind.EXPENSE, "2026-12-05", false), invest)))
+        // A balance entered in January was already there.
+        val set = TransactionEntity(date = LocalDate.parse("2027-01-10"), amountCents = 60000, kind = TxKind.ADJUSTMENT, title = "")
+        assertEquals(listOf(0L, 0L), left(listOf(set, invest)))
+        // The diagram agrees.
+        val limit = carryOverAvailable(jan, listOf(income(20000, "2026-12-01"), invest))
+        val flow = SankeyBuilder.build(listOf(invest), DefaultData.expenseTypes, emptyList(), false, firstMonth = jan, carryOverLimit = limit)
+        assertEquals(listOf(20000L, 31500L), listOf("in:carry", "in:deficit").map(flow::value))
+    }
+
     @Test
     fun `money flow shows the carry-over as its own source`() {
         val pay = TransactionEntity(date = LocalDate.parse("2027-01-02"), amountCents = 60000, kind = TxKind.INCOME, title = "")

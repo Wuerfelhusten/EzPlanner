@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.DebtDirection
+import com.moddingforge.ezplanner.data.db.Overdraft
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TransactionEntity
@@ -43,7 +44,9 @@ import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.MoneyField
+import com.moddingforge.ezplanner.ui.components.OverdraftChoice
 import com.moddingforge.ezplanner.ui.i18n.Builtins
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -60,6 +63,7 @@ class PotForm : ViewModel() {
     var loadedBalance by mutableStateOf<Long?>(null)
     var note by mutableStateOf("")
     var archiveOnGoal by mutableStateOf(false)
+    var overdraft by mutableStateOf(Overdraft.ASK)
     var showErrors by mutableStateOf(false)
 }
 
@@ -87,6 +91,9 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             form.target = p.targetCents?.let(Money::toInput).orEmpty()
             form.note = p.note
             form.archiveOnGoal = p.archiveOnGoal
+            form.overdraft = p.overdraft
+        } else {
+            form.overdraft = repo.settings.first().overdraft
         }
     }
 
@@ -109,6 +116,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
             targetCents = if (isDebt) null else target,
             note = form.note.trim(),
             archiveOnGoal = !isDebt && target != null && form.archiveOnGoal,
+            overdraft = if (isDebt) Overdraft.ALLOW else form.overdraft,
         )
         scope.launch {
             if (existing != null) {
@@ -232,6 +240,7 @@ fun PotEditScreen(nav: NavController, id: Long, initialKind: PotKind) {
                     supportingText = stringResource(R.string.pots_initial_hint),
                 )
             }
+            if (!isDebt) OverdraftChoice(stringResource(R.string.overdraft_title), form.overdraft) { form.overdraft = it }
             OutlinedTextField(
                 value = form.note,
                 onValueChange = { form.note = it },
