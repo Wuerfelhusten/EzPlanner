@@ -49,6 +49,9 @@ interface TransactionDao {
     @Delete
     suspend fun delete(tx: TransactionEntity)
 
+    @Query("UPDATE transactions SET holdingId = NULL, quantity = NULL WHERE holdingId = :holdingId")
+    suspend fun detachHolding(holdingId: Long)
+
     @Query("UPDATE transactions SET expenseTypeId = :to WHERE expenseTypeId = :from")
     suspend fun reassignExpenseType(from: Long, to: Long)
 
@@ -137,6 +140,34 @@ interface AccountDao {
     suspend fun delete(account: AccountEntity)
 
     @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface HoldingDao {
+    @Query("SELECT * FROM holdings ORDER BY name COLLATE NOCASE, id")
+    fun observeAll(): Flow<List<HoldingEntity>>
+
+    @Query("SELECT * FROM holdings")
+    suspend fun getAll(): List<HoldingEntity>
+
+    @Query("SELECT * FROM holdings WHERE id = :id")
+    suspend fun get(id: Long): HoldingEntity?
+
+    @Upsert
+    suspend fun upsert(holding: HoldingEntity): Long
+
+    /** Only the price: the holding may have been edited while it was loading. */
+    @Query("UPDATE holdings SET price = :price * priceFactor, priceDate = :date, priceAt = :at WHERE id = :id AND symbol = :symbol")
+    suspend fun setPrice(id: Long, symbol: String, price: Double, date: LocalDate, at: Long)
+
+    @Insert
+    suspend fun insertAll(list: List<HoldingEntity>)
+
+    @Delete
+    suspend fun delete(holding: HoldingEntity)
+
+    @Query("DELETE FROM holdings")
     suspend fun deleteAll()
 }
 

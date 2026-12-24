@@ -45,6 +45,8 @@ import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Decimals
+import com.moddingforge.ezplanner.domain.Depot
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.Shortfall
@@ -53,8 +55,10 @@ import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.actionLabelRes
 import com.moddingforge.ezplanner.ui.components.BackTopBar
 import com.moddingforge.ezplanner.ui.components.BottomActionButton
+import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.ConfirmDialog
 import com.moddingforge.ezplanner.ui.components.DateField
+import com.moddingforge.ezplanner.ui.components.HoldingFields
 import com.moddingforge.ezplanner.ui.components.MoneyField
 import com.moddingforge.ezplanner.ui.components.OverdraftDialog
 import com.moddingforge.ezplanner.ui.formatDate
@@ -62,6 +66,7 @@ import com.moddingforge.ezplanner.ui.i18n.Builtins
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
 import com.moddingforge.ezplanner.ui.i18n.localized
 import com.moddingforge.ezplanner.ui.monthName
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -89,6 +94,9 @@ class TxForm : ViewModel() {
     var date by mutableStateOf(LocalDate.now())
     var note by mutableStateOf("")
     var cls by mutableStateOf(Classification())
+    var holdingId by mutableStateOf<Long?>(null)
+    var quantity by mutableStateOf("")
+    var sellsTooMuch by mutableStateOf(false)
     var carryOver by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
     /** Title, note and carry-over are rarely needed and folded away for a new booking. */
@@ -97,9 +105,11 @@ class TxForm : ViewModel() {
 }
 
 @Composable
-fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, initialPotId: Long?) {
+fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, initialPotId: Long?, initialHoldingId: Long? = null) {
     val repo = LocalRepository.current
-    val form: TxForm = viewModel(key = "tx-$id-$initialKind-$initialPotId")
+    val form: TxForm = viewModel(key = "tx-$id-$initialKind-$initialPotId-$initialHoldingId")
+    val positions by repo.positions.collectAsStateWithLifecycle(emptyList())
+    val settings by repo.settings.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
@@ -131,12 +141,17 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.date = tx.date
             form.note = tx.note
             form.carryOver = tx.carryOver
+            form.holdingId = tx.holdingId
+            form.quantity = tx.quantity?.let(Decimals::toInput).orEmpty()
             form.cls = Classification.of(
                 tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId,
                 accountId = tx.accountId, toAccountId = tx.toAccountId, toPotId = tx.toPotId,
             )
         } else {
-            form.cls = Classification.of(initialKind, null, null, null, initialPotId)
+            form.holdingId = initialHoldingId
+            // Buying counts as saving, not as an expense.
+            val type = if (initialHoldingId != null) repo.expenseTypes.first().firstOrNull { it.countsAsSaving }?.id else null
+            form.cls = Classification.of(initialKind, type, null, null, initialPotId)
         }
     }
     LaunchedEffect(form.existing?.standingOrderId) {
@@ -155,7 +170,13 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
 
     val existing = form.existing
     val isAdjustment = existing?.kind == TxKind.ADJUSTMENT
-    val kind = if (isAdjustment) TxKind.ADJUSTMENT else form.cls.kind
+    val isSale = (existing?.kind ?: initialKind) == TxKind.FROM_DEPOT
+    val kind = if (isAdjustment) TxKind.ADJUSTMENT else if (isSale) TxKind.FROM_DEPOT else form.cls.kind
+    val position = positions.firstOrNull { it.holding.id == form.holdingId }
+    // Only for money that is invested, and only with something in the depot.
+    val canAssign = kind == TxKind.EXPENSE && positions.isNotEmpty() && (settings?.depot == true || position != null) &&
+        types.any { it.id == form.cls.expenseTypeId && it.countsAsSaving }
+    val hasHolding = position != null && (canAssign || isSale)
     val signedAllowed = kind == TxKind.ADJUSTMENT || kind == TxKind.POT_ADJUSTMENT
     // The budget-debt pot is kept by the app itself and is not offered here.
     val pots = allPots.filter { it.system == null && (!it.archived || it.id == form.cls.potId || it.id == form.cls.toPotId) }
@@ -175,6 +196,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     val screenTitle = when {
         isAdjustment -> stringResource(R.string.kind_adjustment)
         existing != null -> stringResource(R.string.booking_edit_title)
+        isSale -> stringResource(R.string.kind_from_depot)
         else -> stringResource(R.string.booking_new_title)
     }
 
@@ -188,15 +210,17 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
         val received = if (toCurrency != currency && form.received.isNotBlank()) Money.parse(form.received, toCurrency) else null
         val amountOk = cents != null && cents != 0L && (signedAllowed || cents > 0) &&
             (toCurrency == currency || form.received.isBlank() || (received != null && received > 0))
-        val clsOk = isAdjustment || form.cls.isComplete(pots)
-        if (!amountOk || !clsOk) {
+        val quantity = if (hasHolding) Decimals.parse(form.quantity)?.takeIf { it > 0 } else null
+        val clsOk = isAdjustment || isSale || form.cls.isComplete(pots)
+        if (!amountOk || !clsOk || (hasHolding && quantity == null)) {
             form.showErrors = true
             scope.launch { scroll.animateScrollTo(0) }
             return
         }
         val cls = form.cls
         val defaultTitle = when (kind) {
-            TxKind.EXPENSE -> (categories.firstOrNull { it.id == cls.categoryId }?.name
+            TxKind.FROM_DEPOT -> position?.holding?.name ?: context.getString(R.string.kind_from_depot)
+            TxKind.EXPENSE -> position?.holding?.name?.takeIf { hasHolding } ?: (categories.firstOrNull { it.id == cls.categoryId }?.name
                 ?: types.firstOrNull { it.id == cls.expenseTypeId }?.name)?.let { Builtins.localize(context, it) }
                 ?: context.getString(R.string.kind_expense)
             TxKind.INCOME -> context.getString(R.string.kind_income)
@@ -224,9 +248,13 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
             toAmountCents = if (kind == TxKind.TRANSFER) received else null,
             toPotId = if (kind == TxKind.POT_TRANSFER) cls.toPotId else null,
+            holdingId = if (hasHolding) form.holdingId else null,
+            quantity = quantity,
             carryOver = form.carryOver && kind in listOf(TxKind.EXPENSE, TxKind.TO_POT, TxKind.FROM_POT),
         )
         scope.launch {
+            form.sellsTooMuch = repo.sellsTooMuch(tx)
+            if (form.sellsTooMuch) return@launch
             val short = repo.shortfalls(tx)
             if (short.isEmpty()) book(tx) else overdraw = tx to short
         }
@@ -281,6 +309,35 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             }
             if (isAdjustment) {
                 amountFields()
+            } else if (isSale) {
+                amountFields()
+                if (accounts.size > 1) {
+                    ChoiceChips(
+                        title = stringResource(R.string.common_account),
+                        options = accounts.map { it.id },
+                        selected = form.cls.accountId,
+                        onSelect = { form.cls = form.cls.copy(accountId = it) },
+                        label = { accountName(it) },
+                    )
+                }
+                if (position != null) {
+                    HoldingFields(
+                        options = emptyList(),
+                        selected = form.holdingId,
+                        onSelect = {},
+                        quantity = form.quantity,
+                        onQuantity = { form.quantity = it; form.sellsTooMuch = false },
+                        suggested = position.quantity.takeIf { existing == null && it > 0 },
+                        suggestedLabel = R.string.depot_sell_all,
+                        showError = form.showErrors,
+                        errorText = if (form.sellsTooMuch) stringResource(R.string.depot_error_too_much) else null,
+                    )
+                    Text(
+                        stringResource(R.string.depot_sale_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 ClassificationFields(
                     value = form.cls,
@@ -298,6 +355,23 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
                     belowKind = amountFields,
                 )
+                if (canAssign) {
+                    val cents = Money.parse(form.amount, currency)
+                    HoldingFields(
+                        options = positions.map { it.holding },
+                        selected = form.holdingId,
+                        onSelect = {
+                            form.holdingId = it
+                            form.sellsTooMuch = false
+                        },
+                        quantity = form.quantity,
+                        onQuantity = { form.quantity = it; form.sellsTooMuch = false },
+                        suggested = position?.let { p -> cents?.takeIf { it > 0 }?.let { Depot.quantityFor(p.holding, it, currency, form.date, fx) } },
+                        suggestedLabel = R.string.depot_quantity_suggestion,
+                        showError = form.showErrors,
+                        errorText = if (form.sellsTooMuch) stringResource(R.string.depot_error_too_much) else null,
+                    )
+                }
             }
             DateField(form.date, { form.date = it }, stringResource(R.string.common_date))
             if (form.date.isAfter(LocalDate.now())) {

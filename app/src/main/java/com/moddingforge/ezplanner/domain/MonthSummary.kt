@@ -61,14 +61,16 @@ data class MonthSummary(
     val fromPots: Long,
     /** Part of the expenses and saving that was paid from last month's money (beyond [fromPots]). */
     val fromCarryOver: Long = 0,
+    /** Shares, ETFs or crypto sold. */
+    val fromDepot: Long = 0,
 ) {
     val incomeTotal: Long get() = incomeRegular + incomeOther
     val expensesTotal: Long get() = expensesByType.sumOf { it.cents }
     val invested: Long get() = investedByType.sumOf { it.cents }
     /** Put aside in the period, no matter what was taken out of pots. */
     val setAside: Long get() = toPots + invested
-    /** What the savings really grew by: money out of a pot was saved before and does not count twice. */
-    val savedNet: Long get() = setAside - fromPots
+    /** What the savings really grew by: money out of a pot or the depot was saved before and does not count twice. */
+    val savedNet: Long get() = setAside - fromPots - fromDepot
     /** What is left of this month's money after expenses and saving. */
     val net: Long get() = incomeTotal - expensesTotal - savedNet + fromCarryOver
 }
@@ -129,6 +131,7 @@ object MonthSummaryCalculator {
             toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { fx.toBase(it) },
             fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { fx.toBase(it) },
             fromCarryOver = fromCarryOver(list, fx, carryOver),
+            fromDepot = list.filter { it.kind == TxKind.FROM_DEPOT }.sumOf { fx.toBase(it) },
         )
     }
 }

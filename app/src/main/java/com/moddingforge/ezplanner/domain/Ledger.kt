@@ -19,7 +19,7 @@ object Ledger {
      * accounts is 0 here; see [accountDeltaFor]).
      */
     fun accountDelta(tx: TransactionEntity): Long = when (tx.kind) {
-        TxKind.INCOME, TxKind.FROM_POT -> tx.amountCents
+        TxKind.INCOME, TxKind.FROM_POT, TxKind.FROM_DEPOT -> tx.amountCents
         TxKind.EXPENSE, TxKind.TO_POT -> -tx.amountCents
         TxKind.ADJUSTMENT -> tx.amountCents
         TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER -> 0
@@ -27,7 +27,7 @@ object Ledger {
 
     /** Same as [accountDelta], in the base currency at the booking day's rate. */
     fun baseDelta(tx: TransactionEntity, fx: Fx = Fx.current): Long = when (tx.kind) {
-        TxKind.INCOME, TxKind.FROM_POT, TxKind.ADJUSTMENT -> fx.toBase(tx)
+        TxKind.INCOME, TxKind.FROM_POT, TxKind.FROM_DEPOT, TxKind.ADJUSTMENT -> fx.toBase(tx)
         TxKind.EXPENSE, TxKind.TO_POT -> -fx.toBase(tx)
         TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER -> 0
     }

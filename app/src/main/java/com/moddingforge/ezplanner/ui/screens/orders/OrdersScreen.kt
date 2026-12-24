@@ -337,7 +337,7 @@ private fun OrderItem(order: StandingOrderEntity, showAverage: Boolean, isSaving
 private fun PlannedItem(tx: TransactionEntity, isSaving: Boolean, subtitle: String, onClick: () -> Unit) {
     val delta = Ledger.accountDelta(tx)
     val color = if (isSaving) Ez.money.transfer else when (tx.kind) {
-        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER -> Ez.money.transfer
+        TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT, TxKind.TRANSFER, TxKind.POT_TRANSFER, TxKind.FROM_DEPOT -> Ez.money.transfer
         TxKind.ADJUSTMENT -> Ez.money.adjustment
         else -> if (delta >= 0) Ez.money.income else Ez.money.expense
     }

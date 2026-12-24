@@ -365,7 +365,7 @@ fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
         navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
         },
-        actions = { Row { actions() } },
+        actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
     )
 }
 

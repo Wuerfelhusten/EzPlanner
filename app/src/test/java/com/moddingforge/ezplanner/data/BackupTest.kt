@@ -36,6 +36,24 @@ class BackupTest {
     }
 
     @Test
+    fun `the depot survives a backup`() {
+        val holding = com.moddingforge.ezplanner.data.db.HoldingEntity(
+            3, "All-World", com.moddingforge.ezplanner.data.db.HoldingKind.ETF, com.moddingforge.ezplanner.data.db.PriceSource.EODHD, "VWCE.XETRA",
+            "VWCE.XETRA", "EUR", 170.36, 1.0, java.time.LocalDate.parse("2026-12-23"), null, 1.5, 20000,
+        )
+        val tx = com.moddingforge.ezplanner.data.db.TransactionEntity(
+            id = 7, date = java.time.LocalDate.parse("2026-12-01"), amountCents = 5000,
+            kind = com.moddingforge.ezplanner.data.db.TxKind.FROM_DEPOT, title = "", holdingId = 3, quantity = 0.25,
+        )
+        val json = BackupManager.toJson(snapshot.copy(holdings = listOf(holding), transactions = listOf(tx), settings = Settings(depot = true)))
+        assertEquals(true, json.contains("\"version\": 3"))
+        val back = BackupManager.fromJson(json)
+        assertEquals(listOf(holding), back.holdings)
+        assertEquals(listOf(tx), back.transactions)
+        assertEquals(true, back.settings.depot)
+    }
+
+    @Test
     fun `transfers between pots survive a backup and need a newer app`() {
         val tx = com.moddingforge.ezplanner.data.db.TransactionEntity(
             id = 7, date = java.time.LocalDate.parse("2026-12-01"), amountCents = 5000,

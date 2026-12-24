@@ -1,6 +1,7 @@
 package com.moddingforge.ezplanner
 
 import android.app.Application
+import com.moddingforge.ezplanner.data.ApiKeys
 import com.moddingforge.ezplanner.data.EzRepository
 import com.moddingforge.ezplanner.data.SettingsStore
 import com.moddingforge.ezplanner.data.db.EzDatabase
@@ -17,7 +18,7 @@ class EzPlannerApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val repository: EzRepository by lazy {
-        EzRepository(EzDatabase.create(this), SettingsStore(this))
+        EzRepository(EzDatabase.create(this), SettingsStore(this), ApiKeys(this))
     }
 
     val updater: Updater by lazy { Updater(this, appScope) }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
@@ -135,6 +136,7 @@ private val Palette = listOf(
 enum class SettingsSection(val key: String, @StringRes val titleRes: Int, @StringRes val subtitleRes: Int, val icon: ImageVector) {
     BUDGET("budget", R.string.settings_section_budget, R.string.settings_section_budget_subtitle, Icons.Default.Savings),
     ACCOUNTS("accounts", R.string.settings_accounts, R.string.settings_section_accounts_subtitle, Icons.Default.AccountBalance),
+    DEPOT("depot", R.string.depot_settings_title, R.string.depot_settings_subtitle, Icons.AutoMirrored.Filled.TrendingUp),
     TYPES("types", R.string.settings_section_types, R.string.settings_section_types_subtitle, Icons.Default.Category),
     APPEARANCE("appearance", R.string.settings_section_appearance, R.string.settings_section_appearance_subtitle, Icons.Default.Palette),
     REGION("region", R.string.region_title, R.string.region_subtitle, Icons.Default.Language),
@@ -313,6 +315,8 @@ fun SettingsScreen(nav: NavController, sectionKey: String? = null) {
                         ) { Text(stringResource(R.string.overdraft_apply_all)) }
                     }
                 }
+
+                SettingsSection.DEPOT -> settings?.let { s -> DepotSettings(s.depot, { nav.navigate(Routes.DEPOT) }) { message(it) } }
 
                 SettingsSection.TYPES -> {
                     SectionCard(

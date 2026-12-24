@@ -3,6 +3,12 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.12.0
+
+- Depot (BETA): Aktien, ETFs und Krypto mit Anzahl, Kaufpreis, Wert und Gewinn oder Verlust. Standardmäßig aus, einschalten unter Einstellungen → Depot. Das Depot zählt nicht zum Kontostand, Kursgewinne sind kein Einkommen
+- Depot: Beim Buchen von „Investieren“ lässt sich eine Position auswählen, dann wächst sie mit. Verkäufe stehen in der Auswertung als „Aus Depot geholt“ und nicht als Einkommen
+- Depot: Krypto-Kurse kommen automatisch von CoinGecko, Kurse für Aktien und ETFs mit eigenem kostenlosen Key von EODHD. Ohne Key trägst du sie von Hand ein. Abgefragt wird nur, wenn das Depot offen ist, und übertragen wird nur, um welche Position es geht, nie Anzahl oder Beträge
+
 ## 2.11.0
 
 - Auswertung: „Aus Töpfen geholt“ hat eine eigene Zeile mit Plus. „Gespart“ zeigt, was in dem Monat investiert oder in Töpfe gelegt wurde, und wird durch eine Entnahme nicht mehr kleiner. An „Übrig“ ändert sich nichts

@@ -17,8 +17,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CategoryEntity::class,
         AccountEntity::class,
         ExchangeRateEntity::class,
+        HoldingEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -30,12 +31,13 @@ abstract class EzDatabase : RoomDatabase() {
     abstract fun categories(): CategoryDao
     abstract fun accounts(): AccountDao
     abstract fun exchangeRates(): ExchangeRateDao
+    abstract fun holdings(): HoldingDao
 
     companion object {
         fun create(context: Context): EzDatabase =
             Room.databaseBuilder(context, EzDatabase::class.java, "ezplanner.db")
                 .addCallback(SeedCallback)
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7, Migration7To8)
                 .build()
     }
 }
@@ -105,6 +107,20 @@ private object Migration6To7 : Migration(6, 7) {
         db.execSQL("ALTER TABLE transactions ADD COLUMN toPotId INTEGER")
         db.execSQL("ALTER TABLE pots ADD COLUMN overdraft TEXT NOT NULL DEFAULT 'ALLOW'")
         db.execSQL("ALTER TABLE accounts ADD COLUMN overdraft TEXT NOT NULL DEFAULT 'ALLOW'")
+    }
+}
+
+/** 2.12.0: depot. */
+private object Migration7To8 : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `holdings` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`kind` TEXT NOT NULL, `source` TEXT NOT NULL, `symbol` TEXT, `ticker` TEXT NOT NULL, `currency` TEXT NOT NULL, " +
+                "`price` REAL, `priceFactor` REAL NOT NULL, `priceDate` INTEGER, `priceAt` INTEGER, " +
+                "`initialQuantity` REAL NOT NULL, `initialCostCents` INTEGER)",
+        )
+        db.execSQL("ALTER TABLE transactions ADD COLUMN holdingId INTEGER")
+        db.execSQL("ALTER TABLE transactions ADD COLUMN quantity REAL")
     }
 }
 

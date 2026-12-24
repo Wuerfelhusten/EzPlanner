@@ -1,8 +1,7 @@
 package com.moddingforge.ezplanner.data.rates
 
 import com.moddingforge.ezplanner.data.db.ExchangeRateEntity
-import java.net.HttpURLConnection
-import java.net.URL
+
 import java.time.LocalDate
 
 /**
@@ -14,20 +13,7 @@ object EcbRates {
     private const val LAST_90_DAYS = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 
     /** Today's rates, or the last 90 days when [history] is set (first use, to cover older bookings). */
-    fun fetch(history: Boolean): List<ExchangeRateEntity> = parse(download(if (history) LAST_90_DAYS else DAILY))
-
-    private fun download(url: String): String {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 15_000
-        conn.readTimeout = 15_000
-        conn.setRequestProperty("User-Agent", "EzPlanner")
-        try {
-            check(conn.responseCode == 200) { "HTTP ${conn.responseCode}" }
-            return conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-    }
+    fun fetch(history: Boolean): List<ExchangeRateEntity> = parse(Http.get(if (history) LAST_90_DAYS else DAILY))
 
     private val token = Regex("""time=['"](\d{4}-\d{2}-\d{2})['"]|currency=['"]([A-Z]{3})['"]\s+rate=['"]([0-9.]+)['"]""")
 

@@ -94,7 +94,7 @@ private enum class Filter(@StringRes val label: Int, val matches: (TransactionEn
     ALL(R.string.history_filter_all, { true }),
     INCOME(R.string.kind_income, { it.kind == TxKind.INCOME }),
     EXPENSE(R.string.history_filter_expenses, { it.kind == TxKind.EXPENSE }),
-    POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind.potsOnly }),
+    POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.FROM_DEPOT || it.kind.potsOnly }),
     ADJUST(R.string.history_filter_adjustments, { it.kind == TxKind.ADJUSTMENT }),
     TRANSFERS(R.string.history_filter_transfers, { it.kind == TxKind.TRANSFER }),
 }
@@ -108,6 +108,8 @@ fun HistoryScreen(nav: NavController) {
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
     val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
+    val positions by repo.positions.collectAsStateWithLifecycle(emptyList())
+    val holdings = remember(positions) { positions.associate { it.holding.id to it.holding.name } }
     val multipleAccounts = accounts.size > 1
     // 0 = all accounts.
     var accountFilter by rememberSaveable { mutableStateOf(0L) }
@@ -137,6 +139,7 @@ fun HistoryScreen(nav: NavController) {
             name(types.firstOrNull { it.id == tx.expenseTypeId }?.name),
             name(pots.firstOrNull { it.id == tx.potId }?.name),
             name(pots.firstOrNull { it.id == tx.toPotId }?.name),
+            holdings[tx.holdingId],
             Money.format(tx.amountCents, if (tx.kind.potsOnly) Fx.current.base else Fx.current.currencyOf(tx.accountId)),
         )
     }
@@ -287,7 +290,7 @@ fun HistoryScreen(nav: NavController) {
                     }
                     items(list, key = { it.id }) { tx ->
                         SwipeToDelete(onDelete = { delete(tx) }) {
-                            HistoryItem(tx, types, categories, pots, accounts, accountFilter) { nav.navigate(Routes.editTransaction(tx.id)) }
+                            HistoryItem(tx, types, categories, pots, accounts, holdings[tx.holdingId], accountFilter) { nav.navigate(Routes.editTransaction(tx.id)) }
                         }
                     }
                 }
@@ -323,6 +326,7 @@ private fun HistoryItem(
     categories: List<CategoryEntity>,
     pots: List<PotEntity>,
     accounts: List<AccountEntity>,
+    holding: String?,
     accountFilter: Long,
     onClick: () -> Unit,
 ) {
@@ -334,7 +338,8 @@ private fun HistoryItem(
     val category = categories.firstOrNull { it.id == tx.categoryId }
     val planned = stringResource(R.string.common_planned)
     val subtitle = when (tx.kind) {
-        TxKind.EXPENSE -> listOfNotNull(types.firstOrNull { it.id == tx.expenseTypeId }?.name?.let { localized(it) }, category?.name?.let { localized(it) })
+        TxKind.EXPENSE -> listOfNotNull(types.firstOrNull { it.id == tx.expenseTypeId }?.name?.let { localized(it) }, category?.name?.let { localized(it) }, holding)
+        TxKind.FROM_DEPOT -> listOfNotNull(holding, tx.kind.label())
         TxKind.INCOME -> listOf(stringResource(if (tx.incomeType == com.moddingforge.ezplanner.data.db.IncomeType.OTHER) R.string.history_income_other else R.string.kind_income))
         TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT -> listOfNotNull(pot?.name?.let { localized(it) }, tx.kind.label())
         TxKind.ADJUSTMENT -> listOf(tx.kind.label())
@@ -358,7 +363,7 @@ private fun HistoryItem(
         TxKind.POT_TRANSFER -> Money.format(tx.amountCents) to Ez.money.transfer
         TxKind.TRANSFER -> (if (accountFilter == 0L) Money.format(tx.amountCents, cur) else Money.formatSigned(delta, cur)) to Ez.money.transfer
         TxKind.ADJUSTMENT -> Money.formatSigned(delta, cur) to Ez.money.adjustment
-        TxKind.TO_POT, TxKind.FROM_POT -> Money.formatSigned(delta, cur) to Ez.money.transfer
+        TxKind.TO_POT, TxKind.FROM_POT, TxKind.FROM_DEPOT -> Money.formatSigned(delta, cur) to Ez.money.transfer
         else -> Money.formatSigned(delta, cur) to if (tx.kind == TxKind.EXPENSE && types.any { it.id == tx.expenseTypeId && it.countsAsSaving }) Ez.money.transfer else if (delta >= 0) Ez.money.income else Ez.money.expense
     }
 

@@ -39,6 +39,9 @@ import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.ui.screens.analytics.AnalyticsScreen
 import com.moddingforge.ezplanner.ui.screens.booking.BookSheet
 import com.moddingforge.ezplanner.ui.screens.booking.TransactionEditScreen
+import com.moddingforge.ezplanner.ui.screens.depot.DepotScreen
+import com.moddingforge.ezplanner.ui.screens.depot.HoldingEditScreen
+import com.moddingforge.ezplanner.ui.screens.depot.HoldingScreen
 import com.moddingforge.ezplanner.ui.screens.history.HistoryScreen
 import com.moddingforge.ezplanner.ui.screens.orders.OrderEditScreen
 import com.moddingforge.ezplanner.ui.screens.orders.OrdersScreen
@@ -87,6 +90,11 @@ object Routes {
     const val HISTORY = "history"
     const val ORDERS = "orders"
     fun newTransaction(kind: TxKind, potId: Long? = null) = "tx?kind=${kind.name}&potId=${potId ?: 0}"
+    /** Buying (EXPENSE) or selling (FROM_DEPOT). */
+    fun trade(kind: TxKind, holdingId: Long) = "tx?kind=${kind.name}&holdingId=$holdingId"
+    const val DEPOT = "depot"
+    fun holding(id: Long) = "holding/$id"
+    fun editHolding(id: Long) = "holdingEdit/$id"
     fun editTransaction(id: Long) = "tx?id=$id"
     fun newOrder(potId: Long? = null) = if (potId != null) "order?potId=$potId" else "order"
     fun editOrder(id: Long) = "order?id=$id"
@@ -173,11 +181,12 @@ private fun MainApp() {
             composable(Tab.Orders.route) { OrdersScreen(nav) }
 
             composable(
-                "tx?id={id}&kind={kind}&potId={potId}",
+                "tx?id={id}&kind={kind}&potId={potId}&holdingId={holdingId}",
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType; defaultValue = 0L },
                     navArgument("kind") { type = NavType.StringType; defaultValue = TxKind.EXPENSE.name },
                     navArgument("potId") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("holdingId") { type = NavType.LongType; defaultValue = 0L },
                 ),
             ) { entry ->
                 val args = entry.arguments!!
@@ -186,7 +195,15 @@ private fun MainApp() {
                     id = args.getLong("id"),
                     initialKind = TxKind.valueOf(args.getString("kind") ?: TxKind.EXPENSE.name),
                     initialPotId = args.getLong("potId").takeIf { it != 0L },
+                    initialHoldingId = args.getLong("holdingId").takeIf { it != 0L },
                 )
+            }
+            composable(Routes.DEPOT) { DepotScreen(nav) }
+            composable("holding/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                HoldingScreen(nav, entry.arguments!!.getLong("id"))
+            }
+            composable("holdingEdit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                HoldingEditScreen(nav, entry.arguments!!.getLong("id"))
             }
             composable(
                 "order?id={id}&potId={potId}",

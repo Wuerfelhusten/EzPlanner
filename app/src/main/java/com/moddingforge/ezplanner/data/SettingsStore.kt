@@ -16,11 +16,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Blocks of the overview, in their default order. */
+/** [DEPOT] only shows up while the depot is switched on. */
 enum class OverviewBlock(@StringRes val labelRes: Int) {
     ACCOUNTS(R.string.settings_block_accounts),
     BUDGET(R.string.settings_block_budget),
     SAVINGS(R.string.settings_block_savings),
     DEBTS(R.string.settings_block_debts),
+    DEPOT(R.string.depot_title),
 }
 
 data class Settings(
@@ -58,6 +60,8 @@ data class Settings(
     val overdraft: Overdraft = Overdraft.ASK,
     /** The setup on the first start was finished or skipped. */
     val setupDone: Boolean = false,
+    /** Shares, ETFs and crypto (beta). */
+    val depot: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -83,6 +87,7 @@ class SettingsStore(private val context: Context) {
     private val reviewDismissedKey = intPreferencesKey("review_dismissed")
     private val overdraftKey = stringPreferencesKey("overdraft")
     private val setupDoneKey = booleanPreferencesKey("setup_done")
+    private val depotKey = booleanPreferencesKey("depot")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         val order = p[orderKey]?.split(',')?.mapNotNull { n -> OverviewBlock.entries.firstOrNull { it.name == n } }.orEmpty()
@@ -107,6 +112,7 @@ class SettingsStore(private val context: Context) {
             reviewDismissed = p[reviewDismissedKey] ?: 0,
             overdraft = Overdraft.entries.firstOrNull { it.name == p[overdraftKey] } ?: Overdraft.ASK,
             setupDone = p[setupDoneKey] ?: false,
+            depot = p[depotKey] ?: false,
         )
     }
 
@@ -160,6 +166,10 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[setupDoneKey] = true }
     }
 
+    suspend fun setDepot(on: Boolean) {
+        context.dataStore.edit { it[depotKey] = on }
+    }
+
     suspend fun setOverdraft(value: Overdraft) {
         context.dataStore.edit { it[overdraftKey] = value.name }
     }
@@ -184,6 +194,7 @@ class SettingsStore(private val context: Context) {
             // Amounts in the backup are in its base currency.
             it[baseCurrencyKey] = settings.baseCurrency
             it[overdraftKey] = settings.overdraft.name
+            it[depotKey] = settings.depot
         }
     }
 }

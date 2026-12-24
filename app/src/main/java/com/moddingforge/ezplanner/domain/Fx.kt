@@ -53,6 +53,9 @@ class Fx(
     /** Currencies of the accounts that have no rate yet. */
     val missingRates: Set<String> = accountCurrency.values.filter { it != base && (!rates.has(it) || !rates.has(base)) }.toSet()
 
+    /** Amounts in [currency] can be shown in the base currency. */
+    fun canConvert(currency: String): Boolean = currency == base || (rates.has(currency) && rates.has(base))
+
     /** [cents] (minor units of [from]) in minor units of [to]. Without a rate the amount is taken as it is. */
     fun convert(cents: Long, from: String, to: String, date: LocalDate): Long {
         if (from == to || cents == 0L) return cents

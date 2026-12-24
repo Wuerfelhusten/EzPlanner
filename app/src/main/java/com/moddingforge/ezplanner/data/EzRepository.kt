@@ -7,16 +7,25 @@ import com.moddingforge.ezplanner.data.db.DebtDirection
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
 import com.moddingforge.ezplanner.data.db.EzDatabase
+import com.moddingforge.ezplanner.data.db.HoldingEntity
+import com.moddingforge.ezplanner.data.db.HoldingKind
 import com.moddingforge.ezplanner.data.db.IncomeType
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.Overdraft
 import com.moddingforge.ezplanner.data.db.PotKind
+import com.moddingforge.ezplanner.data.db.PriceSource
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.data.db.ExchangeRateEntity
+import com.moddingforge.ezplanner.data.rates.CoinGecko
 import com.moddingforge.ezplanner.data.rates.EcbRates
+import com.moddingforge.ezplanner.data.rates.Eodhd
+import com.moddingforge.ezplanner.data.rates.HttpException
+import com.moddingforge.ezplanner.data.rates.PriceMatch
+import com.moddingforge.ezplanner.domain.Depot
+import com.moddingforge.ezplanner.domain.Position
 import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.RateTable
@@ -41,6 +50,7 @@ import java.time.YearMonth
 class EzRepository(
     private val db: EzDatabase,
     val settingsStore: SettingsStore,
+    val apiKeys: ApiKeys,
 ) {
     private val txDao = db.transactions()
     private val orderDao = db.standingOrders()
@@ -49,6 +59,7 @@ class EzRepository(
     private val categoryDao = db.categories()
     private val accountDao = db.accounts()
     private val rateDao = db.exchangeRates()
+    private val holdingDao = db.holdings()
 
     val transactions: Flow<List<TransactionEntity>> = txDao.observeAll()
     val standingOrders: Flow<List<StandingOrderEntity>> = orderDao.observeAll()
@@ -76,6 +87,11 @@ class EzRepository(
 
     val potBalances: Flow<Map<Long, Long>> =
         combine(transactions, pots, fx) { all, pots, fx -> Ledger.potBalances(all, pots, LocalDate.now(), fx) }
+
+    /** The depot, biggest position first; sold ones last. */
+    val positions: Flow<List<Position>> = combine(holdingDao.observeAll(), transactions, fx) { holdings, all, fx ->
+        Depot.sorted(holdings.map { Depot.position(it, all, LocalDate.now(), fx) })
+    }
 
     fun observePot(id: Long): Flow<PotEntity?> = potDao.observe(id)
     fun observePotTransactions(potId: Long): Flow<List<TransactionEntity>> = txDao.observeForPot(potId)
@@ -127,6 +143,75 @@ class EzRepository(
     suspend fun isAccountUsed(accountId: Long): Boolean =
         txDao.countForAccount(accountId) > 0 || orderDao.countForAccount(accountId) > 0
 
+    // --- Depot -----------------------------------------------------------------------------------
+
+    suspend fun getHolding(id: Long): HoldingEntity? = holdingDao.get(id)
+
+    suspend fun saveHolding(holding: HoldingEntity) {
+        holdingDao.upsert(holding)
+        updateRates()
+    }
+
+    /** Bookings stay in the history; the money was really moved. */
+    suspend fun deleteHolding(holding: HoldingEntity) = db.withTransaction {
+        txDao.detachHolding(holding.id)
+        holdingDao.delete(holding)
+    }
+
+    /** True if saving the sale [tx] would leave less than nothing. */
+    suspend fun sellsTooMuch(tx: TransactionEntity): Boolean {
+        val holding = tx.holdingId?.let { holdingDao.get(it) } ?: return false
+        return Depot.sellsTooMuch(holding, txDao.getAll(), tx)
+    }
+
+    suspend fun setDepot(on: Boolean) = settingsStore.setDepot(on)
+
+    suspend fun searchHoldings(kind: HoldingKind, query: String): List<PriceMatch> {
+        val base = settingsStore.current().baseCurrency
+        return withContext(Dispatchers.IO) {
+            if (kind == HoldingKind.CRYPTO) CoinGecko.search(query, base) else Eodhd.search(query, apiKeys.eodhd.value)
+        }
+    }
+
+    private val priceMutex = Mutex()
+
+    /**
+     * Loads prices that are due: coins after ten minutes, shares after half a day (they are closing
+     * prices, and a free key only allows 20 requests a day). [force] shortens that, but never to nothing.
+     * Only the ids of the holdings are sent. Returns the first error; what could be loaded is stored.
+     */
+    suspend fun refreshPrices(force: Boolean = false): Throwable? = priceMutex.withLock {
+        val now = System.currentTimeMillis()
+        fun due(h: HoldingEntity, minutes: Long) = h.symbol != null && (h.priceAt == null || now - h.priceAt >= minutes * 60_000)
+        val holdings = holdingDao.getAll()
+        var error: Throwable? = null
+
+        val coins = holdings.filter { it.source == PriceSource.COINGECKO && due(it, if (force) 1 else 10) }
+        for ((currency, list) in coins.groupBy { it.currency }) {
+            runCatching {
+                val quotes = withContext(Dispatchers.IO) { CoinGecko.quotes(list.map { it.symbol!! }.distinct(), currency) }
+                for (h in list) quotes[h.symbol]?.let { holdingDao.setPrice(h.id, h.symbol!!, it.price, it.date, now) }
+            }.onFailure { error = error ?: it }
+        }
+
+        val key = apiKeys.eodhd.value
+        val shares = holdings.filter { it.source == PriceSource.EODHD && due(it, if (force) 60 else 12 * 60) }.sortedBy { it.priceAt ?: 0L }
+        if (key.isNotBlank()) {
+            for ((symbol, list) in shares.groupBy { it.symbol!! }) {
+                val failure = runCatching {
+                    val quote = withContext(Dispatchers.IO) { Eodhd.quote(symbol, key) }
+                    if (quote != null) for (h in list) holdingDao.setPrice(h.id, symbol, quote.price, quote.date, now)
+                }.exceptionOrNull() ?: continue
+                error = error ?: failure
+                // Offline, wrong key or limit reached: the others would fail as well.
+                if (failure !is HttpException || failure.code in listOf(401, 402, 429)) break
+            }
+        }
+        updateRates()
+        error?.let { android.util.Log.w("Ez.Prices", "loading prices failed: ${it.javaClass.simpleName} ${(it as? HttpException)?.code ?: ""}") }
+        error
+    }
+
     // --- Exchange rates ------------------------------------------------------------------------
 
     private val rateMutex = Mutex()
@@ -139,7 +224,8 @@ class EzRepository(
      */
     suspend fun updateRates(force: Boolean = false): Boolean = rateMutex.withLock {
         val base = settingsStore.current().baseCurrency
-        val needed = base != RateTable.EUR || accountDao.getAll().any { it.currency != RateTable.EUR }
+        val needed = base != RateTable.EUR || accountDao.getAll().any { it.currency != RateTable.EUR } ||
+            holdingDao.getAll().any { it.currency != RateTable.EUR }
         if (!needed && !force) return@withLock true
         val latest = rateDao.latestDate()
         val now = System.currentTimeMillis()
@@ -204,7 +290,7 @@ class EzRepository(
                     }
                     last != null -> {
                         val date = last.dueDate ?: last.date
-                        txDao.update(order.toTransaction(date).copy(id = last.id, date = last.date, note = last.note, carryOver = last.carryOver))
+                        txDao.update(order.toTransaction(date).copy(id = last.id, date = last.date, note = last.note, carryOver = last.carryOver, holdingId = last.holdingId, quantity = last.quantity))
                         order.copy(nextIndex = old!!.nextIndex)
                     }
                     scheduleChanged -> order.copy(nextIndex = Schedule.indexAfter(order, txDao.lastDueDate(order.id)))
@@ -468,6 +554,7 @@ class EzRepository(
         transactions = txDao.getAll(),
         settings = settingsStore.current(),
         accounts = accountDao.getAll(),
+        holdings = holdingDao.getAll(),
     )
 
     /** Replaces all data with [snapshot]. */
@@ -479,6 +566,8 @@ class EzRepository(
             categoryDao.deleteAll()
             typeDao.deleteAll()
             accountDao.deleteAll()
+            holdingDao.deleteAll()
+            holdingDao.insertAll(snapshot.holdings)
             accountDao.insertAll(snapshot.accounts.ifEmpty { listOf(DefaultData.mainAccount) })
             typeDao.insertAll(snapshot.expenseTypes)
             categoryDao.insertAll(snapshot.categories)
@@ -514,4 +603,5 @@ data class Snapshot(
     val transactions: List<TransactionEntity>,
     val settings: Settings,
     val accounts: List<AccountEntity> = listOf(DefaultData.mainAccount),
+    val holdings: List<HoldingEntity> = emptyList(),
 )

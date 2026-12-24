@@ -10,6 +10,7 @@ Einfache Android-App für die eigene Finanzplanung – alles wird manuell gepfle
 - Backup (JSON) und CSV-Export
 - Deutsch, Englisch, Französisch; Datums- und Zahlenformat einstellbar
 - Konten in verschiedenen Währungen, umgerechnet mit den täglichen Referenzkursen der EZB
+- Depot (BETA) für Aktien, ETFs und Krypto, Kurse von Hand, von CoinGecko oder mit eigenem Key von EODHD
 
 **Download:** die aktuelle APK (`EzPlanner-<version>.apk`) liegt unter [Releases](https://github.com/Wuerfelhusten/EzPlanner/releases/latest). Einmal installiert, aktualisiert sich die App selbst.
 

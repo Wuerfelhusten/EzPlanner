@@ -28,7 +28,9 @@ enum class TxKind {
     /** Between two own accounts (accountId -> toAccountId). Neither income nor expense. */
     TRANSFER,
     /** Between two savings pots (potId -> toPotId). The accounts are not touched. */
-    POT_TRANSFER;
+    POT_TRANSFER,
+    /** Depot -> account: shares, ETF or crypto sold. Money that was saved before, so not income. */
+    FROM_DEPOT;
 
     /** Only changes pots; the amount is in the base currency, whatever the account. */
     val potsOnly: Boolean get() = this == POT_ADJUSTMENT || this == POT_TRANSFER
@@ -55,6 +57,38 @@ enum class Interval(val months: Long) {
     HALF_YEARLY(6),
     YEARLY(12),
 }
+
+enum class HoldingKind { STOCK, ETF, CRYPTO, OTHER }
+
+/** Where the price of a holding comes from. */
+enum class PriceSource { MANUAL, COINGECKO, EODHD }
+
+/** A share, ETF or coin in the depot. What was bought and sold is on the bookings ([TransactionEntity.holdingId]). */
+@Entity(tableName = "holdings")
+data class HoldingEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val kind: HoldingKind,
+    val source: PriceSource = PriceSource.MANUAL,
+    /** Id at [source], e.g. "bitcoin" or "VWCE.XETRA". */
+    val symbol: String? = null,
+    /** Short form for display, e.g. "BTC". */
+    val ticker: String = "",
+    /** Currency of [price]. */
+    val currency: String = "EUR",
+    /** Last known price of one share. */
+    val price: Double? = null,
+    /** Quoted price times this = [price] (London quotes in pence). */
+    val priceFactor: Double = 1.0,
+    /** Day [price] is from. */
+    val priceDate: LocalDate? = null,
+    /** When it was loaded (epoch millis); null if entered by hand. */
+    val priceAt: Long? = null,
+    /** Already owned before the first booking. */
+    val initialQuantity: Double = 0.0,
+    /** Paid for [initialQuantity], in the base currency; null = unknown. */
+    val initialCostCents: Long? = null,
+)
 
 /** A bank account (Girokonto, Tagesgeld, Urlaubskonto ...). There is always the main account. */
 @Entity(tableName = "accounts")
@@ -203,4 +237,8 @@ data class TransactionEntity(
     @ColumnInfo(defaultValue = "0") val carryOver: Boolean = false,
     /** POT_TRANSFER only: target pot. */
     val toPotId: Long? = null,
+    /** EXPENSE (bought) and FROM_DEPOT (sold): the holding ... */
+    val holdingId: Long? = null,
+    /** ... and how many shares of it. */
+    val quantity: Double? = null,
 )

@@ -195,6 +195,9 @@ fun AnalyticsScreen(nav: NavController) {
                     if (summary.fromPots != 0L) {
                         AmountRow(stringResource(R.string.analytics_from_pots), summary.fromPots, Modifier.padding(start = 26.dp), signed = true)
                     }
+                    if (summary.fromDepot != 0L) {
+                        AmountRow(stringResource(R.string.analytics_from_depot), summary.fromDepot, Modifier.padding(start = 26.dp), signed = true)
+                    }
                     if (summary.fromCarryOver != 0L) {
                         AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, Modifier.padding(start = 26.dp), signed = true)
                     }

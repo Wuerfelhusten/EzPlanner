@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 
 import com.moddingforge.ezplanner.R
+import com.moddingforge.ezplanner.data.OverviewBlock
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.components.BackTopBar
@@ -73,8 +74,10 @@ fun ArrangeScreen(nav: NavController) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OrderList(s.overviewOrder, { stringResource(it.labelRes) }, onMove = { list ->
-                        scope.launch { repo.settingsStore.setOverview(list, s.overviewHidden) }
+                    // Switched off, the depot is not there at all and keeps its place at the end.
+                    val off = if (s.depot) emptyList() else listOf(OverviewBlock.DEPOT)
+                    OrderList(s.overviewOrder - off.toSet(), { stringResource(it.labelRes) }, onMove = { list ->
+                        scope.launch { repo.settingsStore.setOverview(list + off, s.overviewHidden) }
                     }) { block ->
                         val hidden = block in s.overviewHidden
                         IconButton(onClick = {

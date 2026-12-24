@@ -6,7 +6,7 @@ import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import java.time.YearMonth
 
-enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY }
+enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, FROM_DEPOT, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY }
 
 data class SankeyNode(
     val key: String,
@@ -64,7 +64,7 @@ object SankeyBuilder {
         val fromPots = -potNets.filter { it < 0 }.sum()
 
         val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx, carryOverLimit)
-        val inflow = s.incomeRegular + s.incomeOther + fromPots + carryOver
+        val inflow = s.incomeRegular + s.incomeOther + fromPots + s.fromDepot + carryOver
         val outflow = s.expensesTotal + s.invested + toPots
         fun source(key: String, role: SankeyRole, value: Long) {
             if (value <= 0) return
@@ -74,6 +74,7 @@ object SankeyBuilder {
         source("in:regular", SankeyRole.INCOME, s.incomeRegular)
         source("in:other", SankeyRole.OTHER_INCOME, s.incomeOther)
         source("in:pots", SankeyRole.FROM_POTS, fromPots)
+        source("in:depot", SankeyRole.FROM_DEPOT, s.fromDepot)
         source("in:carry", SankeyRole.CARRY_OVER, carryOver)
         source("in:deficit", SankeyRole.DEFICIT, outflow - inflow)
         if (links.isEmpty()) return SankeyData(emptyList(), emptyList())

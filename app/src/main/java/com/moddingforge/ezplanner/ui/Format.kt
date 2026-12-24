@@ -59,6 +59,7 @@ val TxKind.labelRes: Int
         TxKind.POT_ADJUSTMENT -> R.string.kind_pot_adjustment
         TxKind.TRANSFER -> R.string.kind_transfer
         TxKind.POT_TRANSFER -> R.string.kind_pot_transfer
+        TxKind.FROM_DEPOT -> R.string.kind_from_depot
     }
 
 @Composable

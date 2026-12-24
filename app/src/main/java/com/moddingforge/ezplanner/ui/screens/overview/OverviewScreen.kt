@@ -63,7 +63,9 @@ import kotlinx.coroutines.launch
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
 import com.moddingforge.ezplanner.ui.components.AmountRow
+import com.moddingforge.ezplanner.domain.Depot
 import com.moddingforge.ezplanner.ui.components.BudgetBar
+import com.moddingforge.ezplanner.ui.components.DepotCard
 import com.moddingforge.ezplanner.ui.components.HSpace
 import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.i18n.localized
@@ -87,6 +89,7 @@ fun OverviewScreen(nav: NavController) {
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val settings by repo.settings.collectAsStateWithLifecycle(Settings())
     val orders by repo.standingOrders.collectAsStateWithLifecycle(emptyList())
+    val positions by repo.positions.collectAsStateWithLifecycle(emptyList())
 
     // Read again on every return to the app: it may have stayed open over midnight or New Year.
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -120,7 +123,7 @@ fun OverviewScreen(nav: NavController) {
     val savings = activePots.filter { it.kind == PotKind.SAVINGS }
     val debts = activePots.filter { it.kind == PotKind.DEBT }
     val archived = pots.filter { it.archived }
-    val blocks = settings.overviewOrder.filter { it !in settings.overviewHidden }
+    val blocks = settings.overviewOrder.filter { it !in settings.overviewHidden && (it != OverviewBlock.DEPOT || settings.depot) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -181,6 +184,7 @@ fun OverviewScreen(nav: NavController) {
                             onAdd = { nav.navigate(Routes.newPot(PotKind.DEBT)) },
                             onOpen = { nav.navigate(Routes.pot(it.id)) },
                         )
+                        OverviewBlock.DEPOT -> DepotCard(positions, Depot.total(positions)) { nav.navigate(Routes.DEPOT) }
                         null -> Unit
                     }
                 }
