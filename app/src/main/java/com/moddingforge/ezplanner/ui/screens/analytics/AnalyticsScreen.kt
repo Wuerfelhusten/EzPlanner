@@ -93,6 +93,7 @@ fun AnalyticsScreen(nav: NavController) {
     val orders by repo.standingOrders.collectAsStateWithLifecycle(emptyList())
     val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
     val categories by repo.categories.collectAsStateWithLifecycle(emptyList())
+    val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
     val settings by repo.settings.collectAsStateWithLifecycle(Settings())
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     // Count standing orders that are not due yet (e.g. salary at the end of the month).
@@ -133,9 +134,9 @@ fun AnalyticsScreen(nav: NavController) {
     val flows = remember(all, month, shownYear) {
         all.filter { if (shownYear != null) it.countedMonth in shownYear else it.countedMonth == month }
     }
-    val sankey = remember(flows, types, categories, sankeyByCategory) {
+    val sankey = remember(flows, types, categories, pots, sankeyByCategory) {
         val first = shownYear?.first ?: month
-        SankeyBuilder.build(flows, types, categories, sankeyByCategory, firstMonth = first, carryOverLimit = carryOverAvailable(first, all))
+        SankeyBuilder.build(flows, types, categories, sankeyByCategory, firstMonth = first, carryOverLimit = carryOverAvailable(first, all), pots = pots)
     }
     val reviewYear = minOf(month.year, YearReview.latestYear(LocalDate.now()))
     val hasReview = remember(transactions, types, reviewYear, settings.budget) {

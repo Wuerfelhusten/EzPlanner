@@ -2,11 +2,12 @@ package com.moddingforge.ezplanner.domain
 
 import com.moddingforge.ezplanner.data.db.CategoryEntity
 import com.moddingforge.ezplanner.data.db.ExpenseTypeEntity
+import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import java.time.YearMonth
 
-enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, FROM_DEPOT, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY }
+enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, FROM_DEPOT, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY, POT }
 
 data class SankeyNode(
     val key: String,
@@ -33,7 +34,7 @@ data class SankeyData(val nodes: List<SankeyNode>, val links: List<SankeyLink>) 
 
 /**
  * Money flow of a period:
- *   income sources -> "Gesamt" -> expense types, saving, rest  (-> categories, optional).
+ *   income sources -> "Gesamt" -> expense types, saving, rest  (-> categories and pots, optional).
  * If more goes out than comes in, the gap is shown as source "Aus dem Konto" (deficit).
  * What was paid from last month's money has its own source, so it does not come out of the income.
  */
@@ -48,6 +49,8 @@ object SankeyBuilder {
         firstMonth: YearMonth? = null,
         /** Most that can come from before the period, see [carryOverAvailable]. */
         carryOverLimit: Long = Long.MAX_VALUE,
+        /** For the names; only needed with [byCategory]. */
+        pots: List<PotEntity> = emptyList(),
     ): SankeyData {
         val s = MonthSummaryCalculator.summarize(list, types, categories, fx)
         val nodes = mutableListOf<SankeyNode>()
@@ -59,9 +62,9 @@ object SankeyBuilder {
         val potNets = list
             .filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }
             .groupBy { it.potId }
-            .values.map { txs -> txs.sumOf { if (it.kind == TxKind.TO_POT) fx.toBase(it) else -fx.toBase(it) } }
-        val toPots = potNets.filter { it > 0 }.sum()
-        val fromPots = -potNets.filter { it < 0 }.sum()
+            .mapValues { (_, txs) -> txs.sumOf { if (it.kind == TxKind.TO_POT) fx.toBase(it) else -fx.toBase(it) } }
+        val toPots = potNets.values.filter { it > 0 }.sum()
+        val fromPots = -potNets.values.filter { it < 0 }.sum()
 
         val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx, carryOverLimit)
         val inflow = s.incomeRegular + s.incomeOther + fromPots + s.fromDepot + carryOver
@@ -104,16 +107,24 @@ object SankeyBuilder {
         if (byCategory) {
             val typeIds = types.map { it.id }.toSet()
             val categoryById = categories.associateBy { it.id }
-            val expenses = list.filter { it.kind == TxKind.EXPENSE }
+            val investing = types.filter { it.countsAsSaving }.map { it.id }.toSet()
+            // Investing rarely has a category; without one it simply ends at its type.
+            val expenses = list.filter { it.kind == TxKind.EXPENSE && (it.expenseTypeId !in investing || categoryById.containsKey(it.categoryId)) }
             // Type -> category flows; one node per category, shared by all types.
             val pairs = expenses.groupBy { (it.expenseTypeId?.takeIf(typeIds::contains) ?: 0L) to (it.categoryId?.takeIf(categoryById::containsKey) ?: 0L) }
-            val catTotals = pairs.entries.groupBy({ it.key.second }, { it.value.sumOf { tx -> fx.toBase(tx) } }).mapValues { it.value.sum() }
-            catTotals.entries.sortedByDescending { it.value }.forEach { (catId, _) ->
+                .mapValues { (_, txs) -> txs.sumOf { fx.toBase(it) } }
+            // Next to the type most of it comes from, so that the bands cross as little as possible.
+            val typeOrder = nodes.filter { it.column == 2 }.withIndex().associate { it.value.key to it.index }
+            val byCat = pairs.entries.groupBy({ it.key.second }, { it.key.first to it.value })
+            fun mainType(catId: Long) = typeOrder["type:${byCat.getValue(catId).maxBy { it.second }.first}"] ?: Int.MAX_VALUE
+            byCat.keys.sortedWith(compareBy<Long> { mainType(it) }.thenByDescending { id -> byCat.getValue(id).sumOf { it.second } }).forEach { catId ->
                 val cat = categoryById[catId]
                 nodes += SankeyNode("cat:$catId", cat?.name /* null = "Ohne Kategorie" */, 3, SankeyRole.CATEGORY, cat?.color ?: 0xFF5F6670)
             }
-            pairs.forEach { (key, txs) ->
-                links += SankeyLink("type:${key.first}", "cat:${key.second}", txs.sumOf { fx.toBase(it) })
+            pairs.forEach { (key, cents) -> links += SankeyLink("type:${key.first}", "cat:${key.second}", cents) }
+            potNets.entries.filter { it.value > 0 }.sortedByDescending { it.value }.forEach { (potId, cents) ->
+                nodes += SankeyNode("pot:$potId", pots.firstOrNull { it.id == potId }?.name, 3, SankeyRole.POT)
+                links += SankeyLink("saving", "pot:$potId", cents)
             }
         }
         return SankeyData(nodes, links.filter { it.value > 0 })

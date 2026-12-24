@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -34,6 +35,8 @@ import androidx.core.content.FileProvider
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.SankeyData
+import com.moddingforge.ezplanner.domain.SankeyLayout
+import com.moddingforge.ezplanner.domain.SankeyNode
 import com.moddingforge.ezplanner.domain.SankeyRole
 import com.moddingforge.ezplanner.ui.i18n.Builtins
 import com.moddingforge.ezplanner.ui.theme.Ez
@@ -45,8 +48,9 @@ private val TypePalette = listOf(0xFFFFB454, 0xFFB18CFF, 0xFFFF6B6B, 0xFF4DD0E1,
 
 /**
  * Sankey diagram: columns of nodes (height = amount) connected by bands (width = amount).
- * Labels sit right of each node. Wider than the screen when there are many columns, then it
- * scrolls horizontally.
+ * Labels sit right of each node and never overlap: every node gets at least the height of its
+ * label, and with many nodes the chart grows. Wider than the screen when there are many columns,
+ * then it scrolls horizontally.
  */
 @Composable
 fun SankeyChart(
@@ -77,6 +81,7 @@ fun SankeyChart(
         SankeyRole.TOTAL to stringResource(R.string.analytics_sankey_total),
         SankeyRole.EXPENSE_TYPE to stringResource(R.string.analytics_no_type),
         SankeyRole.SAVING to stringResource(R.string.analytics_sankey_saving),
+        SankeyRole.POT to stringResource(R.string.analytics_sankey_saving),
         SankeyRole.REST to stringResource(R.string.analytics_left_over),
         SankeyRole.CATEGORY to stringResource(R.string.analytics_no_category),
     )
@@ -92,7 +97,7 @@ fun SankeyChart(
         return when (n.role) {
             SankeyRole.INCOME -> money.income
             SankeyRole.OTHER_INCOME -> money.income.copy(alpha = 0.7f)
-            SankeyRole.FROM_POTS, SankeyRole.SAVING -> money.transfer
+            SankeyRole.FROM_POTS, SankeyRole.SAVING, SankeyRole.POT -> money.transfer
             SankeyRole.INVESTING, SankeyRole.FROM_DEPOT -> Color(0xFF3FB8AF)
             SankeyRole.DEFICIT -> money.expense
             SankeyRole.TOTAL -> totalColor
@@ -104,39 +109,47 @@ fun SankeyChart(
 
     BoxWithConstraints(modifier) {
         val nodeW = 12.dp
-        val labelW = 96.dp
+        // With categories the chart scrolls anyway: wide enough for long names in a large font.
+        val labelW = if (columns <= 3) 96.dp else 100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
         // Three columns fit the screen; with categories (four) the chart scrolls.
         val minGap = if (columns <= 3) 84.dp else 128.dp
         val fitGap = if (columns > 1) (maxWidth - nodeW - labelW) / (columns - 1) else 0.dp
         val colGap = if (scrollable) maxOf(minGap, fitGap) else fitGap
         val width = colGap * (columns - 1) + nodeW + labelW
-        val canvasModifier = Modifier.width(width).height(360.dp)
+        val density = LocalDensity.current
+        val byColumn = (0 until columns).map { c -> data.nodes.filter { it.column == c } }
+        val values = data.nodes.associate { it.key to data.value(it.key) }
+        val texts = with(density) {
+            data.nodes.associate { n ->
+                // The last column has the reserved label width, the others the gap to the next column.
+                val maxLabel = if (n.column == columns - 1) labelW.toPx() - 8.dp.toPx() else (colGap - nodeW).toPx() - 8.dp.toPx()
+                n.key to (
+                    measurer.measure(
+                        labels.getValue(n.key),
+                        TextStyle(color = onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
+                        constraints = Constraints(maxWidth = maxLabel.toInt().coerceAtLeast(1)),
+                    ) to measurer.measure(Money.format(values.getValue(n.key)), TextStyle(color = muted, fontSize = 10.sp), maxLines = 1)
+                    )
+            }
+        }
+        fun labelHeight(n: SankeyNode) = texts.getValue(n.key).let { (name, amount) -> (name.size.height + amount.size.height).toFloat() }
+        val gapPx = with(density) { 10.dp.toPx() }
+        // Room for all labels plus some for the amounts themselves.
+        val needed = byColumn.maxOf { col -> col.sumOf { labelHeight(it).toDouble() } + gapPx * (col.size - 1) }
+        val height = maxOf(360.dp, with(density) { needed.toFloat().toDp() } + 140.dp)
+        val canvasModifier = Modifier.width(width).height(height)
         val scrollModifier = if (scrollable && width > maxWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier
 
         Canvas(scrollModifier.then(captureModifier).then(canvasModifier)) {
-            val gap = 10.dp.toPx()
             val nw = nodeW.toPx()
             val cg = colGap.toPx()
             val h = size.height
-            val byColumn = (0 until columns).map { c -> data.nodes.filter { it.column == c } }
-            val values = data.nodes.associate { it.key to data.value(it.key).toDouble() }
-            val scale = byColumn.filter { it.isNotEmpty() }.minOf { col ->
-                (h - gap * (col.size - 1)) / col.sumOf { values.getValue(it.key) }.coerceAtLeast(1.0)
-            }
-
-            // Node rectangles, each column centered vertically.
-            val top = mutableMapOf<String, Float>()
-            val height = mutableMapOf<String, Float>()
-            byColumn.forEach { col ->
-                val used = col.sumOf { values.getValue(it.key) * scale } + gap * (col.size - 1)
-                var y = ((h - used) / 2).toFloat()
-                col.forEach { n ->
-                    val nh = (values.getValue(n.key) * scale).toFloat().coerceAtLeast(2f)
-                    top[n.key] = y
-                    height[n.key] = nh
-                    y += nh + gap
-                }
-            }
+            val slots = byColumn.map { col -> col.map { SankeyLayout.Slot(it.key, values.getValue(it.key), labelHeight(it)) } }
+            val scale = SankeyLayout.scale(slots, h, gapPx)
+            val top = SankeyLayout.tops(slots, h, gapPx, scale)
+            val height = values.mapValues { SankeyLayout.barHeight(it.value, scale) }
             val column = data.nodes.associate { it.key to it.column }
             fun x(key: String) = column.getValue(key) * cg
 
@@ -175,20 +188,7 @@ fun SankeyChart(
 
             // Labels with a pill background so they stay readable over the bands.
             data.nodes.forEach { n ->
-                // The last column has the reserved label width, the others the gap to the next column.
-                val maxLabel = if (n.column == columns - 1) labelW.toPx() - 8.dp.toPx() else cg - nw - 8.dp.toPx()
-                val nameLayout = measurer.measure(
-                    labels.getValue(n.key),
-                    TextStyle(color = onSurface, fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 2,
-                    constraints = Constraints(maxWidth = maxLabel.toInt().coerceAtLeast(1)),
-                )
-                val amountLayout = measurer.measure(
-                    Money.format(values.getValue(n.key).toLong()),
-                    TextStyle(color = muted, fontSize = 10.sp),
-                    maxLines = 1,
-                )
+                val (nameLayout, amountLayout) = texts.getValue(n.key)
                 val w = maxOf(nameLayout.size.width, amountLayout.size.width).toFloat()
                 val th = (nameLayout.size.height + amountLayout.size.height).toFloat()
                 val lx = x(n.key) + nw + 4.dp.toPx()

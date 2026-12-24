@@ -2,6 +2,8 @@ package com.moddingforge.ezplanner.domain
 
 import com.moddingforge.ezplanner.data.db.DefaultData
 import com.moddingforge.ezplanner.data.db.IncomeType
+import com.moddingforge.ezplanner.data.db.PotEntity
+import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.Interval
 import com.moddingforge.ezplanner.data.db.StandingOrderEntity
 import com.moddingforge.ezplanner.data.db.TransactionEntity
@@ -69,6 +71,45 @@ class PlannedAndSankeyTest {
         )
         assertEquals(500L, between.value("in:pots"))
         assertEquals(500L, between.value("saving"))
+    }
+
+    @Test
+    fun `with categories, savings are split by pot`() {
+        fun tx(kind: TxKind, cents: Long, type: Long? = null, cat: Long? = null, pot: Long? = null) =
+            TransactionEntity(date = d("2026-11-10"), amountCents = cents, kind = kind, title = "t", expenseTypeId = type, categoryId = cat, potId = pot)
+        val categories = DefaultData.categories.mapIndexed { i, c -> c.copy(id = i + 1L) }
+        val pots = listOf("Urlaub", "Auto", "Leer").mapIndexed { i, n -> PotEntity(id = i + 1L, name = n, kind = PotKind.SAVINGS) }
+        val list = listOf(
+            tx(TxKind.INCOME, 500000),
+            tx(TxKind.TO_POT, 10000, pot = 1), tx(TxKind.TO_POT, 40000, pot = 2),
+            tx(TxKind.TO_POT, 5000, pot = 3), tx(TxKind.FROM_POT, 5000, pot = 3), // only passed through
+            tx(TxKind.EXPENSE, 80000, DefaultData.TYPE_FIXED, 1), tx(TxKind.EXPENSE, 100, DefaultData.TYPE_FIXED, 2),
+            tx(TxKind.EXPENSE, 30000, DefaultData.TYPE_BUDGET, 2), tx(TxKind.EXPENSE, 90000, DefaultData.TYPE_BUDGET, 3),
+            tx(TxKind.EXPENSE, 70000, DefaultData.TYPE_INVEST),
+        )
+        fun flow(byCategory: Boolean) = SankeyBuilder.build(list, DefaultData.expenseTypes, categories, byCategory, pots = pots)
+        val data = flow(true)
+        assertEquals(listOf("cat:3", "cat:2", "cat:1", "pot:2", "pot:1"), data.nodes.filter { it.column == 3 }.map { it.key })
+        assertEquals(listOf("Auto", "Urlaub"), data.nodes.filter { it.role == SankeyRole.POT }.map { it.label })
+        assertEquals(50000L, data.links.filter { it.from == "saving" }.sumOf { it.value })
+        assertEquals(70000L, data.value("type:${DefaultData.TYPE_INVEST}"))
+        assertTrue(flow(false).nodes.none { it.column == 3 })
+    }
+
+    @Test
+    fun `sankey labels never overlap`() {
+        val slots = listOf(
+            listOf(SankeyLayout.Slot("a", 1_000_000, 30f)),
+            listOf(900_000L, 90_000L, 9_000L, 900L, 100L).mapIndexed { i, v -> SankeyLayout.Slot("b$i", v, 30f) },
+        )
+        val scale = SankeyLayout.scale(slots, 400f, 10f)
+        val tops = SankeyLayout.tops(slots, 400f, 10f, scale)
+        val centers = slots[1].map { tops.getValue(it.key) + SankeyLayout.barHeight(it.value, scale) / 2 }
+        centers.zipWithNext { a, b -> assertTrue(b - a >= 39.9f) }
+        assertTrue(centers.first() - 900_000 * scale / 2 >= -0.1)
+        assertTrue(centers.last() + 15 <= 400.1f)
+        // The space is used: the big one takes what the small labels leave.
+        assertEquals(400.0 - 4 * 40, 900_000 * scale, 0.5)
     }
 
     @Test

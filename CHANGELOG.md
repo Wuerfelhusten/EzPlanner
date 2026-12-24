@@ -3,6 +3,12 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.12.1
+
+- Geldfluss mit „Kategorien“: „Sparen & Töpfe“ wird jetzt auf die einzelnen Töpfe aufgeteilt
+- Geldfluss: Beschriftungen überlappen nicht mehr. Bei vielen Einträgen wird das Diagramm höher, und Kategorien stehen neben dem Ausgabentyp, zu dem sie vor allem gehören
+- Geldfluss: Investieren ohne Kategorie landet nicht mehr unter „Ohne Kategorie“
+
 ## 2.12.0
 
 - Depot (BETA): Aktien, ETFs und Krypto mit Anzahl, Kaufpreis, Wert und Gewinn oder Verlust. Standardmäßig aus, einschalten unter Einstellungen → Depot. Das Depot zählt nicht zum Kontostand, Kursgewinne sind kein Einkommen
