@@ -58,6 +58,9 @@ import com.moddingforge.ezplanner.ui.components.SectionCard
 import com.moddingforge.ezplanner.ui.formatDate
 import com.moddingforge.ezplanner.ui.i18n.displayTitle
 import com.moddingforge.ezplanner.ui.i18n.localized
+import com.moddingforge.ezplanner.data.db.TransactionEntity
+import com.moddingforge.ezplanner.domain.BudgetDebt
+import com.moddingforge.ezplanner.ui.monthName
 import com.moddingforge.ezplanner.ui.label
 import com.moddingforge.ezplanner.domain.Schedule
 import com.moddingforge.ezplanner.ui.screens.overview.PotRow
@@ -75,6 +78,10 @@ fun PotDetailScreen(nav: NavController, id: Long) {
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmArchive by remember { mutableStateOf(false) }
+    var undoSettlement by remember { mutableStateOf<TransactionEntity?>(null) }
+    val transactions by repo.transactions.collectAsStateWithLifecycle(emptyList())
+    val types by repo.expenseTypes.collectAsStateWithLifecycle(emptyList())
+    val settings by repo.settings.collectAsStateWithLifecycle(null)
 
     val p = pot ?: run {
         Scaffold(topBar = { BackTopBar(stringResource(R.string.pots_title_fallback), { nav.popBackStack() }) }) { Column(Modifier.padding(it)) {} }
@@ -149,6 +156,23 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                     }
                 }
             }
+            if (managed && balance > 0) item {
+                // Already deducted from the budget, so settling only closes the debt.
+                val month = java.time.YearMonth.from(today)
+                val cents = settings?.let { BudgetDebt.settleable(transactions, types, it.budget, today) } ?: 0L
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (cents > 0) {
+                        FilledTonalButton(onClick = { scope.launch { repo.settleBudgetDebt() } }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.pots_settle_button, Money.format(cents)))
+                        }
+                    }
+                    Text(
+                        if (cents > 0) stringResource(R.string.pots_settle_hint, month.monthName()) else stringResource(R.string.pots_settle_none, month.monthName()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (!managed) item {
                 // "I owe": borrowing comes first, then repaying. Otherwise: pay in, then take out.
                 val actions = if (p.kind == PotKind.DEBT && p.direction == DebtDirection.I_OWE) {
@@ -210,7 +234,9 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { nav.navigate(Routes.editTransaction(tx.id)) }
+                                .clickable(enabled = tx.autoKey == null || BudgetDebt.isSettlement(tx)) {
+                                    if (BudgetDebt.isSettlement(tx)) undoSettlement = tx else nav.navigate(Routes.editTransaction(tx.id))
+                                }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -226,13 +252,25 @@ fun PotDetailScreen(nav: NavController, id: Long) {
                             }
                             Text(
                                 Money.formatSigned(delta),
-                                color = if (delta >= 0) Ez.money.income else Ez.money.expense,
+                                // Owing less is good news, owing more is not.
+                                color = if ((delta >= 0) != (p.direction == DebtDirection.I_OWE)) Ez.money.income else Ez.money.expense,
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    undoSettlement?.let { tx ->
+        ConfirmDialog(
+            title = stringResource(R.string.pots_settle_undo_title),
+            text = stringResource(R.string.pots_settle_undo_text, Money.format(-tx.amountCents)),
+            confirmLabel = stringResource(R.string.history_undo),
+            destructive = false,
+            onConfirm = { scope.launch { repo.deleteTransaction(tx) } },
+            onDismiss = { undoSettlement = null },
+        )
     }
 
     if (confirmArchive) {

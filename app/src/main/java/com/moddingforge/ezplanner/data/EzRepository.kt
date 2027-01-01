@@ -420,6 +420,8 @@ class EzRepository(
                 pot = new.copy(id = potDao.upsert(new))
             }
             existing.filter { e -> wanted.none { it.key == e.autoKey } }.forEach { txDao.delete(it) }
+            // An undone deletion can bring back an entry that was already written again.
+            existing.groupBy { it.autoKey }.values.forEach { same -> same.drop(1).forEach { txDao.delete(it) } }
             for (w in wanted) {
                 val tx = TransactionEntity(
                     date = w.date, amountCents = w.amountCents, kind = TxKind.POT_ADJUSTMENT, title = w.title,
@@ -433,6 +435,27 @@ class EzRepository(
                 }
             }
         }
+    }
+
+    /** Settles the budget debt with what is free of this month's budget, see [BudgetDebt.settleable]. */
+    suspend fun settleBudgetDebt(today: LocalDate = LocalDate.now()) {
+        runMutex.withLock {
+            val budget = settingsStore.current().budget
+            db.withTransaction {
+                val all = txDao.getAll()
+                val pot = potDao.getSystem(DefaultData.SYSTEM_BUDGET_DEBT) ?: return@withTransaction
+                val cents = BudgetDebt.settleable(all, typeDao.getAll(), budget, today, currentFx())
+                if (cents <= 0) return@withTransaction
+                val key = "${BudgetDebt.SETTLE_PREFIX}${YearMonth.from(today)}"
+                val earlier = all.firstOrNull { it.autoKey == key }
+                if (earlier != null) {
+                    txDao.update(earlier.copy(amountCents = earlier.amountCents - cents, date = today))
+                } else {
+                    txDao.insert(TransactionEntity(date = today, amountCents = -cents, kind = TxKind.POT_ADJUSTMENT, title = "", potId = pot.id, autoKey = key))
+                }
+            }
+        }
+        syncBudgetDebt(today)
     }
 
     suspend fun setBudgetDebt(enabled: Boolean) {

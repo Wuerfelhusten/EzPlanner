@@ -114,6 +114,8 @@ fun TransactionEntity.displayTitle(): String {
             stringResource(R.string.auto_budget_over, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
         key != null && key.startsWith(BudgetDebt.REPAY_PREFIX) ->
             stringResource(R.string.auto_budget_repaid, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
+        key != null && key.startsWith(BudgetDebt.SETTLE_PREFIX) ->
+            stringResource(R.string.auto_budget_settled, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
         else -> localized(title)
     }
 }
@@ -127,6 +129,8 @@ fun TransactionEntity.displayTitle(context: Context): String {
             context.getString(R.string.auto_budget_over, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
         key != null && key.startsWith(BudgetDebt.REPAY_PREFIX) ->
             context.getString(R.string.auto_budget_repaid, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
+        key != null && key.startsWith(BudgetDebt.SETTLE_PREFIX) ->
+            context.getString(R.string.auto_budget_settled, monthLabel(YearMonth.parse(key.substringAfter(':')), locale, capitalize = false))
         else -> Builtins.localize(context, title)
     }
 }

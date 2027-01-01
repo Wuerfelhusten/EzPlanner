@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -45,8 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.db.DefaultData
+import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
 import com.moddingforge.ezplanner.domain.Fx
+import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.ui.LocalRepository
 import com.moddingforge.ezplanner.ui.Routes
@@ -70,6 +73,8 @@ fun BookSheet(visible: Boolean, onDismiss: () -> Unit, onOpen: (String) -> Unit)
     val repo = LocalRepository.current
     val balance by repo.accountBalance.collectAsStateWithLifecycle(0L)
     val accounts by repo.accounts.collectAsStateWithLifecycle(emptyList())
+    val pots by repo.pots.collectAsStateWithLifecycle(emptyList())
+    val potBalances by repo.potBalances.collectAsStateWithLifecycle(emptyMap())
     val multipleAccounts = accounts.count { !it.archived } > 1
     fun open(route: String) {
         onDismiss()
@@ -90,6 +95,15 @@ fun BookSheet(visible: Boolean, onDismiss: () -> Unit, onOpen: (String) -> Unit)
                 Icons.Default.Savings, Ez.money.transfer, stringResource(R.string.booking_action_pots),
                 stringResource(R.string.booking_action_pots_sub),
             ) { open(Routes.newTransaction(TxKind.TO_POT)) }
+            Action(
+                Icons.Default.Handshake, Ez.money.expense, stringResource(R.string.booking_group_debts),
+                stringResource(R.string.booking_action_debts_sub),
+            ) {
+                // The form starts with a debt that is still open; without any debt one is created first.
+                val debts = pots.filter { it.kind == PotKind.DEBT && it.system == null && !it.archived }
+                val pot = debts.firstOrNull { (potBalances[it.id] ?: 0L) != 0L } ?: debts.firstOrNull()
+                open(if (pot == null) Routes.newPot(PotKind.DEBT) else Routes.newTransaction(Ledger.repaymentKind(pot)!!, pot.id))
+            }
             if (multipleAccounts) {
                 Action(
                     Icons.Default.SwapHoriz, Ez.money.transfer, stringResource(R.string.kind_transfer),

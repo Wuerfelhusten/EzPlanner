@@ -7,7 +7,10 @@ import com.moddingforge.ezplanner.data.db.TransactionEntity
 import com.moddingforge.ezplanner.data.db.TxKind
 import java.time.YearMonth
 
-enum class SankeyRole { INCOME, OTHER_INCOME, FROM_POTS, FROM_DEPOT, CARRY_OVER, DEFICIT, TOTAL, EXPENSE_TYPE, INVESTING, SAVING, REST, CATEGORY, POT }
+enum class SankeyRole {
+    INCOME, OTHER_INCOME, FROM_POTS, FROM_DEPOT, FROM_DEBTS, CARRY_OVER, DEFICIT, TOTAL,
+    EXPENSE_TYPE, INVESTING, SAVING, DEBTS, REST, CATEGORY, POT, DEBT_POT,
+}
 
 data class SankeyNode(
     val key: String,
@@ -34,7 +37,7 @@ data class SankeyData(val nodes: List<SankeyNode>, val links: List<SankeyLink>) 
 
 /**
  * Money flow of a period:
- *   income sources -> "Gesamt" -> expense types, saving, rest  (-> categories and pots, optional).
+ *   income sources -> "Gesamt" -> expense types, saving, debts, rest  (-> categories and pots, optional).
  * If more goes out than comes in, the gap is shown as source "Aus dem Konto" (deficit).
  * What was paid from last month's money has its own source, so it does not come out of the income.
  */
@@ -49,7 +52,7 @@ object SankeyBuilder {
         firstMonth: YearMonth? = null,
         /** Most that can come from before the period, see [carryOverAvailable]. */
         carryOverLimit: Long = Long.MAX_VALUE,
-        /** For the names; only needed with [byCategory]. */
+        /** To tell debts from savings, and for the names. */
         pots: List<PotEntity> = emptyList(),
     ): SankeyData {
         val s = MonthSummaryCalculator.summarize(list, types, categories, fx)
@@ -63,12 +66,16 @@ object SankeyBuilder {
             .filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }
             .groupBy { it.potId }
             .mapValues { (_, txs) -> txs.sumOf { if (it.kind == TxKind.TO_POT) fx.toBase(it) else -fx.toBase(it) } }
-        val toPots = potNets.values.filter { it > 0 }.sum()
-        val fromPots = -potNets.values.filter { it < 0 }.sum()
+        val debtIds = Ledger.debtIds(pots)
+        val (debtNets, savingNets) = potNets.entries.partition { it.key in debtIds }
+        val toPots = savingNets.filter { it.value > 0 }.sumOf { it.value }
+        val fromPots = -savingNets.filter { it.value < 0 }.sumOf { it.value }
+        val toDebts = debtNets.filter { it.value > 0 }.sumOf { it.value }
+        val fromDebts = -debtNets.filter { it.value < 0 }.sumOf { it.value }
 
         val carryOver = fromCarryOver(list.filter { firstMonth == null || it.countedMonth == firstMonth }, fx, carryOverLimit)
-        val inflow = s.incomeRegular + s.incomeOther + fromPots + s.fromDepot + carryOver
-        val outflow = s.expensesTotal + s.invested + toPots
+        val inflow = s.incomeRegular + s.incomeOther + fromPots + s.fromDepot + fromDebts + carryOver
+        val outflow = s.expensesTotal + s.invested + toPots + toDebts
         fun source(key: String, role: SankeyRole, value: Long) {
             if (value <= 0) return
             nodes += SankeyNode(key, null, 0, role)
@@ -78,6 +85,7 @@ object SankeyBuilder {
         source("in:other", SankeyRole.OTHER_INCOME, s.incomeOther)
         source("in:pots", SankeyRole.FROM_POTS, fromPots)
         source("in:depot", SankeyRole.FROM_DEPOT, s.fromDepot)
+        source("in:debts", SankeyRole.FROM_DEBTS, fromDebts)
         source("in:carry", SankeyRole.CARRY_OVER, carryOver)
         source("in:deficit", SankeyRole.DEFICIT, outflow - inflow)
         if (links.isEmpty()) return SankeyData(emptyList(), emptyList())
@@ -98,6 +106,10 @@ object SankeyBuilder {
         if (toPots > 0) {
             nodes += SankeyNode("saving", null, 2, SankeyRole.SAVING)
             links += SankeyLink(total, "saving", toPots)
+        }
+        if (toDebts > 0) {
+            nodes += SankeyNode("debts", null, 2, SankeyRole.DEBTS)
+            links += SankeyLink(total, "debts", toDebts)
         }
         if (inflow > outflow) {
             nodes += SankeyNode("rest", null, 2, SankeyRole.REST)
@@ -122,10 +134,13 @@ object SankeyBuilder {
                 nodes += SankeyNode("cat:$catId", cat?.name /* null = "Ohne Kategorie" */, 3, SankeyRole.CATEGORY, cat?.color ?: 0xFF5F6670)
             }
             pairs.forEach { (key, cents) -> links += SankeyLink("type:${key.first}", "cat:${key.second}", cents) }
-            potNets.entries.filter { it.value > 0 }.sortedByDescending { it.value }.forEach { (potId, cents) ->
-                nodes += SankeyNode("pot:$potId", pots.firstOrNull { it.id == potId }?.name, 3, SankeyRole.POT)
-                links += SankeyLink("saving", "pot:$potId", cents)
-            }
+            fun potNodes(nets: List<Map.Entry<Long?, Long>>, from: String, role: SankeyRole) =
+                nets.filter { it.value > 0 }.sortedByDescending { it.value }.forEach { (potId, cents) ->
+                    nodes += SankeyNode("pot:$potId", pots.firstOrNull { it.id == potId }?.name, 3, role)
+                    links += SankeyLink(from, "pot:$potId", cents)
+                }
+            potNodes(savingNets, "saving", SankeyRole.POT)
+            potNodes(debtNets, "debts", SankeyRole.DEBT_POT)
         }
         return SankeyData(nodes, links.filter { it.value > 0 })
     }

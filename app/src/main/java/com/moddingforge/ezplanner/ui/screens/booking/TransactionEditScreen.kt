@@ -124,10 +124,17 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
     LaunchedEffect(id) {
         if (form.loaded) return@LaunchedEffect
         form.loaded = true
+        suspend fun isDebt(potId: Long?) = potId != null && repo.getPot(potId)?.kind == PotKind.DEBT
         if (id != 0L) {
             val tx = repo.getTransaction(id)
             if (tx == null) {
                 nav.popBackStack()
+                return@LaunchedEffect
+            }
+            // Kept by the app: there is nothing to edit, the pot shows where it comes from.
+            if (tx.autoKey != null && tx.potId != null) {
+                nav.popBackStack()
+                nav.navigate(Routes.pot(tx.potId))
                 return@LaunchedEffect
             }
             form.existing = tx
@@ -145,13 +152,13 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             form.quantity = tx.quantity?.let(Decimals::toInput).orEmpty()
             form.cls = Classification.of(
                 tx.kind, tx.expenseTypeId, tx.categoryId, tx.incomeType, tx.potId,
-                accountId = tx.accountId, toAccountId = tx.toAccountId, toPotId = tx.toPotId,
+                accountId = tx.accountId, toAccountId = tx.toAccountId, toPotId = tx.toPotId, debt = isDebt(tx.potId),
             )
         } else {
             form.holdingId = initialHoldingId
             // Buying counts as saving, not as an expense.
             val type = if (initialHoldingId != null) repo.expenseTypes.first().firstOrNull { it.countsAsSaving }?.id else null
-            form.cls = Classification.of(initialKind, type, null, null, initialPotId)
+            form.cls = Classification.of(initialKind, type, null, null, initialPotId, debt = isDebt(initialPotId))
         }
     }
     LaunchedEffect(form.existing?.standingOrderId) {
@@ -243,7 +250,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
             expenseTypeId = if (kind == TxKind.EXPENSE) cls.expenseTypeId else null,
             categoryId = if (kind == TxKind.EXPENSE) cls.categoryId else null,
             incomeType = if (kind == TxKind.INCOME) cls.incomeType else null,
-            potId = if (cls.group == KindGroup.POT && !isAdjustment) cls.potId else null,
+            potId = if (cls.group.usesPot && !isAdjustment) cls.potId else null,
             accountId = if (isAdjustment) base.accountId else cls.accountId,
             toAccountId = if (kind == TxKind.TRANSFER) cls.toAccountId else null,
             toAmountCents = if (kind == TxKind.TRANSFER) received else null,
@@ -352,7 +359,7 @@ fun TransactionEditScreen(nav: NavController, id: Long, initialKind: TxKind, ini
                     accounts = accounts,
                     allowPotsOnly = true,
                     showError = form.showErrors,
-                    onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
+                    onCreatePot = { nav.navigate(Routes.newPot(it)) },
                     belowKind = amountFields,
                 )
                 if (canAssign) {

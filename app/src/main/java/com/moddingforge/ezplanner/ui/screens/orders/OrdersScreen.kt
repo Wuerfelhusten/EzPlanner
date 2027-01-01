@@ -106,6 +106,8 @@ fun OrdersScreen(nav: NavController) {
     val incomeTitle = stringResource(R.string.kind_income)
     val noTypeTitle = stringResource(R.string.orders_section_no_type)
     val savingTitle = stringResource(R.string.orders_section_saving)
+    val debtsTitle = stringResource(R.string.booking_group_debts)
+    val debtPots = Ledger.debtIds(pots)
     val transfersTitle = stringResource(R.string.orders_section_transfers)
     val stoppedTitle = stringResource(R.string.orders_section_stopped)
     val sortedTypes = types.sortedBy { it.countsAsSaving }
@@ -115,7 +117,9 @@ fun OrdersScreen(nav: NavController) {
         // Every expense type gets its own block: Fixkosten, Budget, Sonderausgaben, Investieren, own types.
         sortedTypes.forEachIndexed { i, t -> add(Section("type-${t.id}", typeTitles[i], expenses.filter { it.expenseTypeId == t.id })) }
         add(Section("type-none", noTypeTitle, expenses.filter { it.expenseTypeId !in typeIds }))
-        add(Section("saving", savingTitle, running.filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }))
+        val (debts, savings) = running.filter { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT }.partition { it.potId in debtPots }
+        add(Section("saving", savingTitle, savings))
+        add(Section("debts", debtsTitle, debts))
         add(Section("transfer", transfersTitle, running.filter { it.kind == TxKind.TRANSFER }))
         add(Section("stopped", stoppedTitle, stopped, showPerMonth = false))
     }.filter { it.orders.isNotEmpty() }
@@ -135,7 +139,14 @@ fun OrdersScreen(nav: NavController) {
         if (averaged) running.filter { it.kind == kind && type(it.expenseTypeId) }.perMonth()
         else inMonth.filter { it.kind == kind && type(it.expenseTypeId) }.sumOf { Fx.current.toBase(it) }
     val income = total(TxKind.INCOME)
-    val saving = total(TxKind.TO_POT) - total(TxKind.FROM_POT) + total(TxKind.EXPENSE) { it in savingTypeIds }
+    fun intoPots(debts: Boolean): Long {
+        fun sum(kind: TxKind) =
+            if (averaged) running.filter { it.kind == kind && (it.potId in debtPots) == debts }.perMonth()
+            else inMonth.filter { it.kind == kind && (it.potId in debtPots) == debts }.sumOf { Fx.current.toBase(it) }
+        return sum(TxKind.TO_POT) - sum(TxKind.FROM_POT)
+    }
+    val saving = intoPots(debts = false) + total(TxKind.EXPENSE) { it in savingTypeIds }
+    val debts = intoPots(debts = true)
     val expenseTotal = total(TxKind.EXPENSE) { it !in savingTypeIds }
 
     Scaffold(
@@ -180,7 +191,8 @@ fun OrdersScreen(nav: NavController) {
                             val v = total(TxKind.EXPENSE) { it == t.id }
                             if (v > 0) AmountRow(stringResource(R.string.orders_of_which, localized(t.name)), -v, signed = true, indent = true)
                         }
-                        AmountRow(stringResource(R.string.orders_left_over), income - expenseTotal - saving, emphasized = true, signed = true)
+                        if (debts != 0L) AmountRow(debtsTitle, -debts, signed = true)
+                        AmountRow(stringResource(R.string.orders_left_over), income - expenseTotal - saving - debts, emphasized = true, signed = true)
                     }
                 }
                 item {

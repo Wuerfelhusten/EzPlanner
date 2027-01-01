@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import com.moddingforge.ezplanner.data.db.IncomeType
 import com.moddingforge.ezplanner.data.db.PotEntity
 import com.moddingforge.ezplanner.data.db.PotKind
 import com.moddingforge.ezplanner.data.db.TxKind
+import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.ui.actionLabel
 import com.moddingforge.ezplanner.ui.components.ChoiceChips
 import com.moddingforge.ezplanner.ui.components.ColorDot
@@ -35,9 +37,21 @@ import com.moddingforge.ezplanner.ui.subtitle
 enum class KindGroup(@StringRes val label: Int, @StringRes val shortLabel: Int) {
     EXPENSE(R.string.kind_expense, R.string.kind_expense),
     INCOME(R.string.kind_income, R.string.booking_group_income_short),
+    /** Savings pots. */
     POT(R.string.booking_group_saving, R.string.booking_group_saving),
+    /** Debt pots; only offered when there are any. */
+    DEBT(R.string.booking_group_debts, R.string.booking_group_debts),
     /** Only offered with more than one account. */
-    TRANSFER(R.string.kind_transfer, R.string.booking_group_transfer_short),
+    TRANSFER(R.string.kind_transfer, R.string.booking_group_transfer_short);
+
+    val usesPot: Boolean get() = this == POT || this == DEBT
+
+    /** The pots that can be chosen for this kind. */
+    fun potsOf(pots: List<PotEntity>): List<PotEntity> = when (this) {
+        POT -> pots.filter { it.kind == PotKind.SAVINGS }
+        DEBT -> pots.filter { it.kind == PotKind.DEBT }
+        else -> emptyList()
+    }
 }
 
 /** What a booking or standing order is: kind plus the details that belong to that kind. */
@@ -60,13 +74,13 @@ data class Classification(
         get() = when (group) {
             KindGroup.EXPENSE -> TxKind.EXPENSE
             KindGroup.INCOME -> TxKind.INCOME
-            KindGroup.POT -> potAction
+            KindGroup.POT, KindGroup.DEBT -> potAction
             KindGroup.TRANSFER -> TxKind.TRANSFER
         }
 
     /** Everything needed for the selected kind is filled in. */
     fun isComplete(pots: List<PotEntity>): Boolean = when (group) {
-        KindGroup.POT -> pots.any { it.id == potId } && (potAction != TxKind.POT_TRANSFER || moveTargets(pots).any { it.id == toPotId })
+        KindGroup.POT, KindGroup.DEBT -> group.potsOf(pots).any { it.id == potId } && (potAction != TxKind.POT_TRANSFER || moveTargets(pots).any { it.id == toPotId })
         KindGroup.TRANSFER -> toAccountId != null && toAccountId != accountId
         else -> true
     }
@@ -86,10 +100,12 @@ data class Classification(
             accountId: Long = DefaultData.MAIN_ACCOUNT,
             toAccountId: Long? = null,
             toPotId: Long? = null,
+            /** [potId] is a debt pot. */
+            debt: Boolean = false,
         ) = Classification(
             group = when (kind) {
                 TxKind.INCOME -> KindGroup.INCOME
-                TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT, TxKind.POT_TRANSFER -> KindGroup.POT
+                TxKind.TO_POT, TxKind.FROM_POT, TxKind.POT_ADJUSTMENT, TxKind.POT_TRANSFER -> if (debt) KindGroup.DEBT else KindGroup.POT
                 TxKind.TRANSFER -> KindGroup.TRANSFER
                 else -> KindGroup.EXPENSE
             },
@@ -121,19 +137,19 @@ fun ClassificationFields(
     /** Offer what only changes pots: corrections and moving money to another pot. Not for standing orders. */
     allowPotsOnly: Boolean,
     showError: Boolean,
-    onCreatePot: () -> Unit,
+    onCreatePot: (PotKind) -> Unit,
     modifier: Modifier = Modifier,
     /** Shown right below the kind selector, e.g. the amount. */
     belowKind: @Composable () -> Unit = {},
 ) {
-    // Pots: preselect one (savings first), also right after a new pot was created from here.
+    // Pots: preselect one, also right after a new pot was created from here. For a debt: pay it back.
     LaunchedEffect(value.group, pots) {
-        if (value.group == KindGroup.POT && pots.none { it.id == value.potId } && pots.isNotEmpty()) {
-            val pick = pots.firstOrNull { it.kind == PotKind.SAVINGS } ?: pots.first()
-            onChange(value.copy(potId = pick.id))
+        val own = value.group.potsOf(pots)
+        if (own.isNotEmpty() && own.none { it.id == value.potId }) {
+            onChange(value.copy(potId = own.first().id, potAction = Ledger.repaymentKind(own.first()) ?: value.potAction))
         }
     }
-    // Between pots: preselect the target; without one (debt pot chosen) it becomes a deposit.
+    // Between pots: preselect the target; without one it becomes a deposit.
     LaunchedEffect(value.potId, value.potAction, pots) {
         if (value.potAction == TxKind.POT_TRANSFER && pots.any { it.id == value.potId }) {
             val targets = value.moveTargets(pots)
@@ -149,13 +165,29 @@ fun ClassificationFields(
         }
     }
     val multipleAccounts = accounts.size > 1
-    val groups = KindGroup.entries.filter { it != KindGroup.TRANSFER || multipleAccounts || value.group == it }
+    val groups = KindGroup.entries.filter {
+        when (it) {
+            KindGroup.TRANSFER -> multipleAccounts
+            KindGroup.DEBT -> it.potsOf(pots).isNotEmpty()
+            else -> true
+        } || value.group == it
+    }
+    // Saving and debts have different pots and actions: start over with the usual one.
+    fun select(g: KindGroup) {
+        if (g != value.group) onChange(if (g.usesPot) value.copy(group = g, potId = null, potAction = TxKind.TO_POT) else value.copy(group = g))
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        // Five do not fit next to each other, four only as long as the font is not large.
+        if (groups.size > 4 || (groups.size == 4 && LocalDensity.current.fontScale > 1.15f)) ChoiceChips(
+            options = groups,
+            selected = value.group,
+            onSelect = ::select,
+            label = { stringResource(it.label) },
+        ) else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             groups.forEachIndexed { i, g ->
                 SegmentedButton(
                     selected = value.group == g,
-                    onClick = { onChange(value.copy(group = g)) },
+                    onClick = { select(g) },
                     shape = SegmentedButtonDefaults.itemShape(i, groups.size),
                     // With four segments there is no room for the check mark.
                     icon = if (groups.size > 3) ({}) else ({ SegmentedButtonDefaults.Icon(value.group == g) }),
@@ -216,26 +248,36 @@ fun ClassificationFields(
                 },
             )
 
-            KindGroup.POT -> {
-                if (pots.isEmpty()) {
+            KindGroup.POT, KindGroup.DEBT -> {
+                val debts = value.group == KindGroup.DEBT
+                val own = value.group.potsOf(pots)
+                if (own.isEmpty()) {
                     Text(
-                        stringResource(R.string.booking_no_pot_hint),
+                        stringResource(if (debts) R.string.booking_no_debt_hint else R.string.booking_no_pot_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = onCreatePot) { Text(stringResource(R.string.booking_create_pot)) }
+                    TextButton(onClick = { onCreatePot(if (debts) PotKind.DEBT else PotKind.SAVINGS) }) {
+                        Text(stringResource(if (debts) R.string.overview_debts_add else R.string.booking_create_pot))
+                    }
                 } else {
                     ChoiceChips(
-                        title = stringResource(R.string.booking_pot),
-                        options = pots.map { it.id },
+                        title = stringResource(if (debts) R.string.pots_kind_debt else R.string.booking_pot),
+                        options = own.map { it.id },
                         selected = value.potId ?: -1L,
-                        onSelect = { onChange(value.copy(potId = it)) },
-                        label = { id -> pots.firstOrNull { it.id == id }?.let { "${localized(it.name)} · ${it.subtitle()}" }.orEmpty() },
+                        onSelect = { id ->
+                            // "Paid back" stays "paid back", no matter who owes whom.
+                            val before = own.firstOrNull { it.id == value.potId }?.let(Ledger::repaymentKind)
+                            val after = own.firstOrNull { it.id == id }?.let(Ledger::repaymentKind)
+                            val action = if (after != null && value.potAction == before) after else value.potAction
+                            onChange(value.copy(potId = id, potAction = action))
+                        },
+                        label = { id -> own.firstOrNull { it.id == id }?.let { if (debts) "${localized(it.name)} · ${it.subtitle()}" else localized(it.name) }.orEmpty() },
                     )
                     if (showError && value.potId == null) {
                         Text(stringResource(R.string.booking_error_choose_pot), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    val pot = pots.firstOrNull { it.id == value.potId }
+                    val pot = own.firstOrNull { it.id == value.potId }
                     val targets = value.moveTargets(pots)
                     val actions = listOfNotNull(
                         TxKind.TO_POT,
@@ -290,7 +332,7 @@ fun ClassificationFields(
             }
         }
 
-        if (value.group != KindGroup.TRANSFER && multipleAccounts && !(value.group == KindGroup.POT && value.potAction.potsOnly)) {
+        if (value.group != KindGroup.TRANSFER && multipleAccounts && !(value.group.usesPot && value.potAction.potsOnly)) {
             ChoiceChips(
                 title = stringResource(R.string.common_account),
                 options = accounts.map { it.id },

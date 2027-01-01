@@ -46,6 +46,7 @@
     <!-- Bookings the app keeps itself; %s = month, e.g. "December 2026" -->
     <string name="auto_budget_over">Budget exceeded in %s</string>
     <string name="auto_budget_repaid">Paid back with remaining budget, %s</string>
+    <string name="auto_budget_settled">Settled with the budget, %s</string>
 
     <!-- Intervals, kinds of bookings, pot actions -->
     <string name="interval_monthly">Monthly</string>
@@ -105,6 +106,8 @@
     <string name="analytics_saved_net">Saved (net)</string>
     <string name="analytics_to_pots">Into pots</string>
     <string name="analytics_from_pots">Taken out of pots</string>
+    <string name="analytics_to_debts">Debts &amp; money lent</string>
+    <string name="analytics_from_debts">Borrowed &amp; got back</string>
     <string name="analytics_saving_hint">Saving is neither income nor expense – the money stays yours.</string>
     <string name="analytics_result">Result</string>
     <string name="analytics_saved">Saved</string>
@@ -187,7 +190,8 @@
     <string name="booking_action_income">Record income</string>
     <string name="booking_action_income_sub">Salary, refund, gift …</string>
     <string name="booking_action_pots">Saving &amp; pots</string>
-    <string name="booking_action_pots_sub">Save, withdraw, money lent or paid back</string>
+    <string name="booking_action_pots_sub">Pay into a savings pot or take money out</string>
+    <string name="booking_action_debts_sub">Pay back, borrow or lend</string>
     <string name="booking_action_transfer_sub">Move money between your accounts</string>
     <string name="booking_action_order">Set up standing order</string>
     <string name="booking_action_order_sub">Monthly, quarterly, half-yearly or yearly</string>
@@ -208,6 +212,7 @@
     <!-- Kind selector and its fields -->
     <string name="booking_group_income_short">Income</string>
     <string name="booking_group_saving">Saving</string>
+    <string name="booking_group_debts">Debts</string>
     <string name="booking_group_transfer_short">Transfer</string>
     <string name="booking_expense_type">Expense type</string>
     <string name="booking_type_hint_saving">Counts as saving, not as an expense.</string>
@@ -218,6 +223,7 @@
     <string name="booking_income_regular">Regular (e.g. salary)</string>
     <string name="booking_income_other">Other</string>
     <string name="booking_no_pot_hint">No savings pot yet – create one (e.g. emergency fund), then continue here.</string>
+    <string name="booking_no_debt_hint">No debt yet – create one, then continue here.</string>
     <string name="booking_create_pot">Create savings pot</string>
     <string name="booking_pot">Pot</string>
     <string name="booking_error_choose_pot">Please choose a pot</string>
@@ -385,7 +391,7 @@
     <string name="overview_budget_over">over budget – noted as debt</string>
     <string name="overview_budget_available">still available</string>
     <string name="overview_budget_used">Spent</string>
-    <string name="overview_budget_carried">Outstanding from previous months</string>
+    <string name="overview_budget_carried">Overdrawn in previous months</string>
     <string name="overview_budget_amount">Budget</string>
     <!-- %d = percentage of the budget already spent -->
     <string name="overview_budget_warning">Warning: %d %% of the budget is spent.</string>
@@ -403,6 +409,11 @@
     <string name="pots_archive">Archive</string>
     <string name="pots_archived">Archived</string>
     <string name="pots_no_account">no account</string>
+    <string name="pots_settle_button">Settle %s now</string>
+    <string name="pots_settle_hint">The overdraft is already deducted from the budget for %s. Settling closes the debt right away, otherwise this happens at the end of the month with what is left of the budget. Your account stays the same.</string>
+    <string name="pots_settle_none">Nothing is free in the budget for %s to settle the overdraft. It is offset against the budget of the next months.</string>
+    <string name="pots_settle_undo_title">Undo settling?</string>
+    <string name="pots_settle_undo_text">%s will be open as overdraft again.</string>
     <!-- %s = action, e.g. "Correction / interest" -->
     <string name="pots_adjust_without_account">%s (no account)</string>
     <string name="pots_orders_title">Standing orders</string>
@@ -850,4 +861,8 @@
     <string name="depot_error_other">The prices could not be loaded.</string>
     <string name="highlight_depot_title">Portfolio (BETA)</string>
     <string name="highlight_depot_text">Shares, ETFs and crypto with their value and profit or loss. Switch it on under Settings → Portfolio.</string>
+    <string name="highlight_debts_title">Booking debts</string>
+    <string name="highlight_debts_text">Its own entry behind the plus, no longer under “Saving”. Debts no longer count as saved either.</string>
+    <string name="highlight_settle_title">Settle a budget overdraft</string>
+    <string name="highlight_settle_text">Tap the debt “Budget overdraft” in the overview and choose “Settle now”.</string>
 </resources>

@@ -44,7 +44,8 @@ data class CategoryAmount(val category: CategoryEntity?, val cents: Long)
 
 /**
  * Totals of a period. Saving (money moved into or out of pots, or invested) is its own area: it is neither
- * income nor expense, so it shows up separately and does not inflate either side.
+ * income nor expense, so it shows up separately and does not inflate either side. Debts are apart from
+ * saving: paying one back lowers what is left, but nothing was saved by it.
  */
 data class MonthSummary(
     val incomeRegular: Long,
@@ -55,14 +56,18 @@ data class MonthSummary(
     val expensesByCategory: List<CategoryAmount>,
     /** Expenses of types that count toward the monthly budget. */
     val budgetUsed: Long,
-    /** Account -> pots (saving, lending, repaying debts). */
+    /** Account -> savings pots. */
     val toPots: Long,
-    /** Pots -> account (withdrawing savings, being repaid, borrowing). */
+    /** Savings pots -> account. */
     val fromPots: Long,
     /** Part of the expenses and saving that was paid from last month's money (beyond [fromPots]). */
     val fromCarryOver: Long = 0,
     /** Shares, ETFs or crypto sold. */
     val fromDepot: Long = 0,
+    /** Account -> debt pots (repaying, lending). */
+    val toDebts: Long = 0,
+    /** Debt pots -> account (borrowing, being repaid). */
+    val fromDebts: Long = 0,
 ) {
     val incomeTotal: Long get() = incomeRegular + incomeOther
     val expensesTotal: Long get() = expensesByType.sumOf { it.cents }
@@ -71,8 +76,8 @@ data class MonthSummary(
     val setAside: Long get() = toPots + invested
     /** What the savings really grew by: money out of a pot or the depot was saved before and does not count twice. */
     val savedNet: Long get() = setAside - fromPots - fromDepot
-    /** What is left of this month's money after expenses and saving. */
-    val net: Long get() = incomeTotal - expensesTotal - savedNet + fromCarryOver
+    /** What is left of this month's money after expenses, saving and debts. */
+    val net: Long get() = incomeTotal - expensesTotal - savedNet - toDebts + fromDebts + fromCarryOver
 }
 
 object MonthSummaryCalculator {
@@ -84,7 +89,8 @@ object MonthSummaryCalculator {
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         fx: Fx = Fx.current,
-    ): MonthSummary = summarize(all.filter { it.countedMonth == month }, types, categories, fx, carryOverAvailable(month, all, fx))
+        debtPots: Set<Long> = emptySet(),
+    ): MonthSummary = summarize(all.filter { it.countedMonth == month }, types, categories, fx, carryOverAvailable(month, all, fx), debtPots)
 
     fun calculate(
         from: LocalDate,
@@ -95,14 +101,16 @@ object MonthSummaryCalculator {
         fx: Fx = Fx.current,
     ): MonthSummary = summarize(all.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }, types, categories, fx)
 
-    /** Totals of exactly the given bookings. */
+    /** Totals of exactly the given bookings. [debtPots]: see [Ledger.debtIds]; without them debts count as saving. */
     fun summarize(
         list: List<TransactionEntity>,
         types: List<ExpenseTypeEntity>,
         categories: List<CategoryEntity>,
         fx: Fx = Fx.current,
         carryOver: Long = Long.MAX_VALUE,
+        debtPots: Set<Long> = emptySet(),
     ): MonthSummary {
+        fun moved(kind: TxKind, debts: Boolean) = list.filter { it.kind == kind && (it.potId in debtPots) == debts }.sumOf { fx.toBase(it) }
         val typeById = types.associateBy { it.id }
         val categoryById = categories.associateBy { it.id }
         val (invested, expenses) = list.filter { it.kind == TxKind.EXPENSE }
@@ -128,10 +136,12 @@ object MonthSummaryCalculator {
             budgetUsed = expenses
                 .filter { e -> e.expenseTypeId?.let(typeById::get)?.countsTowardBudget == true }
                 .sumOf { fx.toBase(it) },
-            toPots = list.filter { it.kind == TxKind.TO_POT }.sumOf { fx.toBase(it) },
-            fromPots = list.filter { it.kind == TxKind.FROM_POT }.sumOf { fx.toBase(it) },
+            toPots = moved(TxKind.TO_POT, debts = false),
+            fromPots = moved(TxKind.FROM_POT, debts = false),
             fromCarryOver = fromCarryOver(list, fx, carryOver),
             fromDepot = list.filter { it.kind == TxKind.FROM_DEPOT }.sumOf { fx.toBase(it) },
+            toDebts = moved(TxKind.TO_POT, debts = true),
+            fromDebts = moved(TxKind.FROM_POT, debts = true),
         )
     }
 }

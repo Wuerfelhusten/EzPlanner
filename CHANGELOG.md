@@ -3,6 +3,14 @@
 Every release needs a section `## <version>` here (the release workflow fails without one).
 The section becomes the GitHub release text and is shown in the app after the update.
 
+## 2.12.2
+
+- Schulden zählen nicht mehr als „Gespart“: Zurückgezahltes und Verliehenes sowie Geliehenes und Zurückerhaltenes haben in Auswertung, Geldfluss und Aufträgen eigene Posten. Kontostand und „Übrig“ bleiben gleich, auch für ältere Buchungen gilt das sofort
+- Buchen: „Schulden“ ist ein eigener Punkt hinter dem Plus und nicht mehr unter „Sparen“ versteckt. Im Verlauf gibt es einen passenden Filter
+- Budget-Überzug: Lässt sich im Topf mit „Jetzt ausgleichen“ sofort begleichen, statt auf das Monatsende zu warten. Antippen des Eintrags macht es rückgängig
+- Behoben: Die Auswertung hat einen Überzug aus Vormonaten nicht vom Budget abgezogen, die Übersicht schon. Beide zeigen ihn jetzt als Minus
+- Schuldentöpfe: Im Verlauf ist eine Rückzahlung grün und neu Geliehenes rot, nicht mehr umgekehrt
+
 ## 2.12.1
 
 - Geldfluss mit „Kategorien“: „Sparen & Töpfe“ wird jetzt auf die einzelnen Töpfe aufgeteilt

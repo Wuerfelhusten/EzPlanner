@@ -95,6 +95,8 @@ private enum class Filter(@StringRes val label: Int, val matches: (TransactionEn
     INCOME(R.string.kind_income, { it.kind == TxKind.INCOME }),
     EXPENSE(R.string.history_filter_expenses, { it.kind == TxKind.EXPENSE }),
     POTS(R.string.history_filter_saving, { it.kind == TxKind.TO_POT || it.kind == TxKind.FROM_POT || it.kind == TxKind.FROM_DEPOT || it.kind.potsOnly }),
+    /** Everything on debt pots; only offered when there are any. */
+    DEBTS(R.string.booking_group_debts, { false }),
     ADJUST(R.string.history_filter_adjustments, { it.kind == TxKind.ADJUSTMENT }),
     TRANSFERS(R.string.history_filter_transfers, { it.kind == TxKind.TRANSFER }),
 }
@@ -129,6 +131,7 @@ fun HistoryScreen(nav: NavController) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    val debtPots = Ledger.debtIds(pots)
     val savingTypeIds = types.filter { it.countsAsSaving }.map { it.id }.toSet()
     fun texts(tx: TransactionEntity): List<String?> {
         fun name(stored: String?) = stored?.let { Builtins.localize(context, it) }
@@ -152,7 +155,11 @@ fun HistoryScreen(nav: NavController) {
         .filter { tx ->
             // Types that count as saving (Investieren) belong to the saving filter.
             val saving = tx.kind == TxKind.EXPENSE && tx.expenseTypeId in savingTypeIds
-            if (saving) filter == Filter.ALL || filter == Filter.POTS else filter.matches(tx)
+            when {
+                saving -> filter == Filter.ALL || filter == Filter.POTS
+                tx.potId in debtPots -> filter == Filter.ALL || filter == Filter.DEBTS
+                else -> filter.matches(tx)
+            }
         }
         .filter { tx -> accountFilter == 0L || tx.accountId == accountFilter || tx.toAccountId == accountFilter }
         .filter { tx ->
@@ -225,7 +232,7 @@ fun HistoryScreen(nav: NavController) {
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(Filter.entries.filter { it != Filter.TRANSFERS || multipleAccounts }) { f ->
+                items(Filter.entries.filter { (it != Filter.TRANSFERS || multipleAccounts) && (it != Filter.DEBTS || debtPots.isNotEmpty() || filter == it) }) { f ->
                     FilterChip(selected = filter == f, onClick = { filter = f; sub = 0 }, label = { Text(stringResource(f.label)) })
                 }
             }

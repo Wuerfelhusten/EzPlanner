@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.domain.Fx
+import com.moddingforge.ezplanner.domain.Ledger
 import com.moddingforge.ezplanner.domain.Money
 import com.moddingforge.ezplanner.domain.YearReview
 import com.moddingforge.ezplanner.ui.LocalRepository
@@ -95,10 +96,14 @@ fun YearReviewScreen(nav: NavController, year: Int) {
     val transactions by repo.transactions.collectAsStateWithLifecycle(null)
     val types by repo.expenseTypes.collectAsStateWithLifecycle(null)
     val categories by repo.categories.collectAsStateWithLifecycle(null)
+    val pots by repo.pots.collectAsStateWithLifecycle(null)
     val settings by repo.settings.collectAsStateWithLifecycle(null)
     val fx = Fx.current
-    val review = remember(transactions, types, categories, settings?.budget, fx) {
-        YearReview.of(year, transactions ?: return@remember null, types ?: return@remember null, categories ?: return@remember null, settings?.budget ?: return@remember null, fx)
+    val review = remember(transactions, types, categories, pots, settings?.budget, fx) {
+        YearReview.of(
+            year, transactions ?: return@remember null, types ?: return@remember null, categories ?: return@remember null,
+            settings?.budget ?: return@remember null, fx, Ledger.debtIds(pots ?: return@remember null),
+        )
     }
 
     // The pages are dark in every theme, so the status bar needs light icons here.

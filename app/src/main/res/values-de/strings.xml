@@ -39,6 +39,7 @@
 
     <string name="auto_budget_over">Budget überzogen %s</string>
     <string name="auto_budget_repaid">Ausgeglichen mit Restbudget %s</string>
+    <string name="auto_budget_settled">Ausgeglichen mit Budget %s</string>
 
     <string name="interval_monthly">Monatlich</string>
     <string name="interval_quarterly">Vierteljährlich</string>
@@ -96,6 +97,8 @@
     <string name="analytics_saved_net">Gespart (netto)</string>
     <string name="analytics_to_pots">In Töpfe</string>
     <string name="analytics_from_pots">Aus Töpfen geholt</string>
+    <string name="analytics_to_debts">Schulden &amp; Verliehenes</string>
+    <string name="analytics_from_debts">Geliehen &amp; zurückerhalten</string>
     <string name="analytics_saving_hint">Sparen ist weder Einkommen noch Ausgabe – das Geld bleibt deins.</string>
     <string name="analytics_result">Ergebnis</string>
     <string name="analytics_saved">Gespart</string>
@@ -176,7 +179,8 @@
     <string name="booking_action_income">Einkommen erfassen</string>
     <string name="booking_action_income_sub">Gehalt, Erstattung, Geschenk …</string>
     <string name="booking_action_pots">Sparen &amp; Töpfe</string>
-    <string name="booking_action_pots_sub">Sparen, entnehmen, Geld verliehen oder zurückgezahlt</string>
+    <string name="booking_action_pots_sub">In einen Spartopf einzahlen oder entnehmen</string>
+    <string name="booking_action_debts_sub">Zurückzahlen, leihen oder verleihen</string>
     <string name="booking_action_transfer_sub">Geld zwischen deinen Konten verschieben</string>
     <string name="booking_action_order">Dauerauftrag einrichten</string>
     <string name="booking_action_order_sub">Monatlich, vierteljährlich, halbjährlich oder jährlich</string>
@@ -192,6 +196,7 @@
 
     <string name="booking_group_income_short">Einnahme</string>
     <string name="booking_group_saving">Sparen</string>
+    <string name="booking_group_debts">Schulden</string>
     <string name="booking_group_transfer_short">Umbuchen</string>
     <string name="booking_expense_type">Ausgabentyp</string>
     <string name="booking_type_hint_saving">Zählt als Sparen, nicht als Ausgabe.</string>
@@ -202,6 +207,7 @@
     <string name="booking_income_regular">Regulär (z. B. Gehalt)</string>
     <string name="booking_income_other">Sonstiges</string>
     <string name="booking_no_pot_hint">Noch kein Spartopf vorhanden – lege einen an (z. B. Notgroschen), danach geht es hier weiter.</string>
+    <string name="booking_no_debt_hint">Noch kein Schuldentopf vorhanden – lege einen an, danach geht es hier weiter.</string>
     <string name="booking_create_pot">Spartopf anlegen</string>
     <string name="booking_pot">Topf</string>
     <string name="booking_error_choose_pot">Bitte einen Topf wählen</string>
@@ -356,7 +362,7 @@
     <string name="overview_budget_over">über dem Budget – wird als Schuld vorgemerkt</string>
     <string name="overview_budget_available">noch verfügbar</string>
     <string name="overview_budget_used">Verbraucht</string>
-    <string name="overview_budget_carried">Offen aus Vormonaten</string>
+    <string name="overview_budget_carried">Überzug aus Vormonaten</string>
     <string name="overview_budget_amount">Budget</string>
     <string name="overview_budget_warning">Achtung: %d %% des Budgets sind verbraucht.</string>
 
@@ -369,6 +375,11 @@
     <string name="pots_archive">Archivieren</string>
     <string name="pots_archived">Archiviert</string>
     <string name="pots_no_account">ohne Konto</string>
+    <string name="pots_settle_button">Jetzt %s ausgleichen</string>
+    <string name="pots_settle_hint">Vom Budget %s ist der Überzug schon abgezogen. Ausgleichen schließt die Schuld sofort ab, sonst passiert das am Monatsende mit dem Restbudget. Dein Konto bleibt gleich.</string>
+    <string name="pots_settle_none">Im Budget %s ist gerade nichts frei, um den Überzug auszugleichen. Er wird mit dem Budget der nächsten Monate verrechnet.</string>
+    <string name="pots_settle_undo_title">Ausgleich rückgängig machen?</string>
+    <string name="pots_settle_undo_text">%s sind dann wieder als Überzug offen.</string>
     <string name="pots_adjust_without_account">%s (ohne Konto)</string>
     <string name="pots_orders_title">Daueraufträge</string>
     <string name="pots_next_due">nächste: %s</string>
@@ -797,4 +808,8 @@
     <string name="depot_error_other">Die Kurse konnten nicht geladen werden.</string>
     <string name="highlight_depot_title">Depot (BETA)</string>
     <string name="highlight_depot_text">Aktien, ETFs und Krypto mit Wert und Gewinn oder Verlust. Einschalten unter Einstellungen → Depot.</string>
+    <string name="highlight_debts_title">Schulden buchen</string>
+    <string name="highlight_debts_text">Eigener Punkt hinter dem Plus, nicht mehr unter „Sparen“. Schulden zählen auch nicht mehr als gespart.</string>
+    <string name="highlight_settle_title">Budget-Überzug ausgleichen</string>
+    <string name="highlight_settle_text">In der Übersicht den Topf „Budget-Überzug“ antippen und „Jetzt ausgleichen“ wählen.</string>
 </resources>

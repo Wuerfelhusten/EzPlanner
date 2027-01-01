@@ -39,6 +39,7 @@
 
     <string name="auto_budget_over">Budget dépassé en %s</string>
     <string name="auto_budget_repaid">Remboursé avec le reste du budget, %s</string>
+    <string name="auto_budget_settled">Soldé avec le budget, %s</string>
 
     <string name="interval_monthly">Mensuel</string>
     <string name="interval_quarterly">Trimestriel</string>
@@ -97,6 +98,8 @@
     <string name="analytics_saved_net">Épargné (net)</string>
     <string name="analytics_to_pots">Vers les cagnottes</string>
     <string name="analytics_from_pots">Retiré des cagnottes</string>
+    <string name="analytics_to_debts">Dettes et prêts</string>
+    <string name="analytics_from_debts">Emprunté et récupéré</string>
     <string name="analytics_saving_hint">L\'épargne n\'est ni un revenu ni une dépense – l\'argent reste à vous.</string>
     <string name="analytics_result">Résultat</string>
     <string name="analytics_saved">Épargné</string>
@@ -177,7 +180,8 @@
     <string name="booking_action_income">Saisir un revenu</string>
     <string name="booking_action_income_sub">Salaire, remboursement, cadeau…</string>
     <string name="booking_action_pots">Épargne et cagnottes</string>
-    <string name="booking_action_pots_sub">Épargner, retirer, argent prêté ou remboursé</string>
+    <string name="booking_action_pots_sub">Verser dans une cagnotte ou en retirer</string>
+    <string name="booking_action_debts_sub">Rembourser, emprunter ou prêter</string>
     <string name="booking_action_transfer_sub">Déplacer de l\'argent entre vos comptes</string>
     <string name="booking_action_order">Créer un ordre permanent</string>
     <string name="booking_action_order_sub">Mensuel, trimestriel, semestriel ou annuel</string>
@@ -193,6 +197,7 @@
 
     <string name="booking_group_income_short">Revenu</string>
     <string name="booking_group_saving">Épargne</string>
+    <string name="booking_group_debts">Dettes</string>
     <string name="booking_group_transfer_short">Virement</string>
     <string name="booking_expense_type">Type de dépense</string>
     <string name="booking_type_hint_saving">Compte comme épargne, pas comme dépense.</string>
@@ -203,6 +208,7 @@
     <string name="booking_income_regular">Régulier (p. ex. salaire)</string>
     <string name="booking_income_other">Autre</string>
     <string name="booking_no_pot_hint">Aucune cagnotte d\'épargne pour l\'instant – créez-en une (p. ex. fonds d\'urgence), puis continuez ici.</string>
+    <string name="booking_no_debt_hint">Aucune dette pour l\'instant – créez-en une, puis continuez ici.</string>
     <string name="booking_create_pot">Créer une cagnotte d\'épargne</string>
     <string name="booking_pot">Cagnotte</string>
     <string name="booking_error_choose_pot">Veuillez choisir une cagnotte</string>
@@ -359,7 +365,7 @@
     <string name="overview_budget_over">au-delà du budget – noté comme dette</string>
     <string name="overview_budget_available">encore disponible</string>
     <string name="overview_budget_used">Dépensé</string>
-    <string name="overview_budget_carried">Reste dû des mois précédents</string>
+    <string name="overview_budget_carried">Dépassement des mois précédents</string>
     <string name="overview_budget_amount">Budget</string>
     <string name="overview_budget_warning">Attention : %d %% du budget est dépensé.</string>
 
@@ -372,6 +378,11 @@
     <string name="pots_archive">Archiver</string>
     <string name="pots_archived">Archivée</string>
     <string name="pots_no_account">sans compte</string>
+    <string name="pots_settle_button">Solder %s maintenant</string>
+    <string name="pots_settle_hint">Le dépassement est déjà déduit du budget (%s). Solder clôt la dette tout de suite, sinon cela se fait à la fin du mois avec le budget restant. Votre compte ne change pas.</string>
+    <string name="pots_settle_none">Rien n\'est disponible dans le budget (%s) pour solder le dépassement. Il sera compensé par le budget des mois suivants.</string>
+    <string name="pots_settle_undo_title">Annuler le solde ?</string>
+    <string name="pots_settle_undo_text">%s seront de nouveau dus comme dépassement.</string>
     <string name="pots_adjust_without_account">%s (sans compte)</string>
     <string name="pots_orders_title">Ordres permanents</string>
     <string name="pots_next_due">prochaine : %s</string>
@@ -807,4 +818,8 @@
     <string name="depot_error_other">Impossible de charger les cours.</string>
     <string name="highlight_depot_title">Portefeuille (BETA)</string>
     <string name="highlight_depot_text">Actions, ETF et cryptomonnaies avec leur valeur et le gain ou la perte. À activer sous Paramètres → Portefeuille.</string>
+    <string name="highlight_debts_title">Saisir des dettes</string>
+    <string name="highlight_debts_text">Une entrée à part derrière le plus, et non plus sous « Épargne ». Les dettes ne comptent plus comme épargne non plus.</string>
+    <string name="highlight_settle_title">Solder un dépassement de budget</string>
+    <string name="highlight_settle_text">Touchez la dette « Dépassement de budget » dans l\'aperçu, puis « Solder maintenant ».</string>
 </resources>

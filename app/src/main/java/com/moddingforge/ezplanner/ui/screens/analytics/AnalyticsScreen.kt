@@ -46,6 +46,7 @@ import com.moddingforge.ezplanner.R
 import com.moddingforge.ezplanner.data.Settings
 import com.moddingforge.ezplanner.domain.BalanceCarry
 import com.moddingforge.ezplanner.domain.carryOverAvailable
+import com.moddingforge.ezplanner.domain.BudgetDebt
 import com.moddingforge.ezplanner.domain.BudgetState
 import com.moddingforge.ezplanner.domain.Fx
 import com.moddingforge.ezplanner.domain.Ledger
@@ -110,7 +111,8 @@ fun AnalyticsScreen(nav: NavController) {
     }
     val all = remember(transactions, planned) { transactions + planned }
 
-    val summary = remember(all, types, categories, month) { MonthSummaryCalculator.calculate(month, all, types, categories) }
+    val debtPots = remember(pots) { Ledger.debtIds(pots) }
+    val summary = remember(all, types, categories, debtPots, month) { MonthSummaryCalculator.calculate(month, all, types, categories, debtPots = debtPots) }
     val fx = Fx.current
     // The balance needs everything up to the end of the month, also planned dates before the charts' range.
     val balance = remember(transactions, orders, withPlanned, month, fx) {
@@ -142,7 +144,8 @@ fun AnalyticsScreen(nav: NavController) {
     val hasReview = remember(transactions, types, reviewYear, settings.budget) {
         YearReview.of(reviewYear, transactions, types, emptyList(), settings.budget) != null
     }
-    val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent)
+    val carried = if (settings.budgetDebt) BudgetDebt.carriedInto(transactions, month) else 0L
+    val budget = BudgetState(settings.budget.forMonth(month), summary.budgetUsed, settings.warnPercent, carried)
     val money = Ez.money
     val summaryScroll = rememberScrollState()
     val chartsScroll = rememberScrollState()
@@ -199,6 +202,13 @@ fun AnalyticsScreen(nav: NavController) {
                     if (summary.fromDepot != 0L) {
                         AmountRow(stringResource(R.string.analytics_from_depot), summary.fromDepot, Modifier.padding(start = 26.dp), signed = true)
                     }
+                    // Debts are not saving: paid back or lent, and borrowed or got back.
+                    if (summary.toDebts != 0L) {
+                        AmountRow(stringResource(R.string.analytics_to_debts), -summary.toDebts, Modifier.padding(start = 26.dp), signed = true)
+                    }
+                    if (summary.fromDebts != 0L) {
+                        AmountRow(stringResource(R.string.analytics_from_debts), summary.fromDebts, Modifier.padding(start = 26.dp), signed = true)
+                    }
                     if (summary.fromCarryOver != 0L) {
                         AmountRow(stringResource(R.string.analytics_paid_from_carry), summary.fromCarryOver, Modifier.padding(start = 26.dp), signed = true)
                     }
@@ -220,7 +230,8 @@ fun AnalyticsScreen(nav: NavController) {
                             else -> money.income
                         }
                         AmountRow(stringResource(R.string.analytics_budget), budget.budget)
-                        AmountRow(stringResource(R.string.analytics_budget_used), budget.used, indent = true)
+                        AmountRow(stringResource(R.string.analytics_budget_used), -budget.used, indent = true, signed = true)
+                        if (budget.carried > 0) AmountRow(stringResource(R.string.overview_budget_carried), -budget.carried, indent = true, signed = true)
                         AmountRow(if (budget.isOver) stringResource(R.string.analytics_budget_over) else stringResource(R.string.analytics_budget_available), budget.available, color = color, emphasized = true)
                         BudgetBar(budget.ratio, color)
                     }
@@ -275,7 +286,7 @@ fun AnalyticsScreen(nav: NavController) {
                         FilterChip(selected = sankeyByCategory, onClick = { sankeyByCategory = !sankeyByCategory }, label = { Text(stringResource(R.string.analytics_categories)) })
                     }
                     if (shownYear != null) {
-                        val s = remember(flows, types) { MonthSummaryCalculator.summarize(flows, types, emptyList()) }
+                        val s = remember(flows, types, debtPots) { MonthSummaryCalculator.summarize(flows, types, emptyList(), debtPots = debtPots) }
                         val n = shownYear.months
                         Text(
                             stringResource(

@@ -110,7 +110,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
             if (initialPotId != null) {
                 val pot = repo.getPot(initialPotId)
                 val action = pot?.let(Ledger::repaymentKind) ?: TxKind.TO_POT
-                form.cls = Classification(group = KindGroup.POT, potId = initialPotId, potAction = action)
+                form.cls = Classification(group = if (pot?.kind == PotKind.DEBT) KindGroup.DEBT else KindGroup.POT, potId = initialPotId, potAction = action)
                 if (pot?.kind == PotKind.DEBT && form.title.isBlank()) form.title = context.getString(R.string.orders_installment_title, pot.person ?: pot.name)
             }
             return@LaunchedEffect
@@ -125,7 +125,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
         form.amount = Money.toInput(o.amountCents, Fx.current.currencyOf(o.accountId))
         form.cls = Classification.of(
             o.kind, o.expenseTypeId, o.categoryId, o.incomeType, o.potId, DefaultData.TYPE_FIXED,
-            accountId = o.accountId, toAccountId = o.toAccountId,
+            accountId = o.accountId, toAccountId = o.toAccountId, debt = o.potId?.let { repo.getPot(it) }?.kind == PotKind.DEBT,
         )
         form.interval = o.interval
         form.startDate = o.startDate
@@ -158,7 +158,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
         expenseTypeId = if (form.cls.kind == TxKind.EXPENSE) form.cls.expenseTypeId else null,
         categoryId = if (form.cls.kind == TxKind.EXPENSE) form.cls.categoryId else null,
         incomeType = if (form.cls.kind == TxKind.INCOME) form.cls.incomeType else null,
-        potId = if (form.cls.group == KindGroup.POT) form.cls.potId else null,
+        potId = if (form.cls.group.usesPot) form.cls.potId else null,
         active = existing?.active ?: true,
         note = form.note.trim(),
         accountId = form.cls.accountId,
@@ -232,7 +232,7 @@ fun OrderEditScreen(nav: NavController, id: Long, initialPotId: Long? = null) {
                 accounts = accounts,
                 allowPotsOnly = false,
                 showError = form.showErrors,
-                onCreatePot = { nav.navigate(Routes.newPot(PotKind.SAVINGS)) },
+                onCreatePot = { nav.navigate(Routes.newPot(it)) },
             )
             ChoiceChips(
                 title = stringResource(R.string.orders_due),

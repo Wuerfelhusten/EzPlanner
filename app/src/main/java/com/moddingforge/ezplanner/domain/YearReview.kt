@@ -78,10 +78,11 @@ data class YearReview(
             categories: List<CategoryEntity>,
             budget: BudgetPlan,
             fx: Fx = Fx.current,
+            debtPots: Set<Long> = emptySet(),
         ): YearReview? {
             val period = YearPeriod.of(year, all) ?: return null
             val list = all.filter { it.countedMonth.year == year }
-            val summary = MonthSummaryCalculator.summarize(list, types, categories, fx)
+            val summary = MonthSummaryCalculator.summarize(list, types, categories, fx, debtPots = debtPots)
             if (summary.expensesTotal <= 0) return null
 
             val saving = types.filter { it.countsAsSaving }.map { it.id }.toSet()

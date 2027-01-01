@@ -76,6 +76,9 @@ fun SankeyChart(
         SankeyRole.OTHER_INCOME to stringResource(R.string.analytics_sankey_other_income),
         SankeyRole.FROM_POTS to stringResource(R.string.analytics_from_pots),
         SankeyRole.FROM_DEPOT to stringResource(R.string.analytics_from_depot),
+        SankeyRole.FROM_DEBTS to stringResource(R.string.analytics_from_debts),
+        SankeyRole.DEBTS to stringResource(R.string.analytics_to_debts),
+        SankeyRole.DEBT_POT to stringResource(R.string.analytics_to_debts),
         SankeyRole.CARRY_OVER to stringResource(R.string.analytics_sankey_carry_over),
         SankeyRole.DEFICIT to stringResource(R.string.analytics_sankey_from_account),
         SankeyRole.TOTAL to stringResource(R.string.analytics_sankey_total),
@@ -99,6 +102,7 @@ fun SankeyChart(
             SankeyRole.OTHER_INCOME -> money.income.copy(alpha = 0.7f)
             SankeyRole.FROM_POTS, SankeyRole.SAVING, SankeyRole.POT -> money.transfer
             SankeyRole.INVESTING, SankeyRole.FROM_DEPOT -> Color(0xFF3FB8AF)
+            SankeyRole.DEBTS, SankeyRole.DEBT_POT, SankeyRole.FROM_DEBTS -> Color(0xFFD98E5F)
             SankeyRole.DEFICIT -> money.expense
             SankeyRole.TOTAL -> totalColor
             SankeyRole.REST, SankeyRole.CARRY_OVER -> Color(0xFF8FA3B8)

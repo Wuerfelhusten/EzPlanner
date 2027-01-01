@@ -305,9 +305,10 @@ fun BudgetCard(month: YearMonth, budget: BudgetState, onSetBudget: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         BudgetBar(budget.ratio, color)
-        AmountRow(stringResource(R.string.overview_budget_used), budget.used, indent = true)
-        if (budget.carried > 0) AmountRow(stringResource(R.string.overview_budget_carried), budget.carried, indent = true, color = Ez.money.expense)
+        // In the order of the calculation, so that it is clear what is deducted.
         AmountRow(stringResource(R.string.overview_budget_amount), budget.budget, indent = true)
+        AmountRow(stringResource(R.string.overview_budget_used), -budget.used, indent = true, signed = true)
+        if (budget.carried > 0) AmountRow(stringResource(R.string.overview_budget_carried), -budget.carried, indent = true, signed = true, color = Ez.money.expense)
         if (budget.isWarning) {
             Text(
                 stringResource(R.string.overview_budget_warning, (budget.ratio * 100).toInt()),

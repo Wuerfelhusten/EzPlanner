@@ -63,6 +63,9 @@ object Ledger {
         }
     }
 
+    /** Ids of the debt pots among [pots]. Money moved there is neither saved nor taken out of savings. */
+    fun debtIds(pots: List<PotEntity>): Set<Long> = pots.filter { it.kind == PotKind.DEBT }.map { it.id }.toSet()
+
     /** The pot transfer that reduces a debt pot: repaying what I owe, or receiving what I am owed. */
     fun repaymentKind(pot: PotEntity): TxKind? = when {
         pot.kind != PotKind.DEBT -> null
